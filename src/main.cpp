@@ -225,6 +225,10 @@ namespace scltk
         {
             CertFreeCertificateContext( h );
         } ) >;
+        using scoped_cert_msg = std::unique_ptr< std::remove_pointer_t< HCRYPTMSG >, decltype( []( const HCRYPTMSG h ) static noexcept
+        {
+            CryptMsgClose( h );
+        } ) >;
         class file_locker final
         {
           private:
@@ -363,30 +367,49 @@ namespace scltk
         auto get_sign_name( const win32_file_path_buffer_t& path ) -> std::optional< std::wstring >
         {
             scoped_cert_store cert_store{};
-            scoped_cert_context cert_context{};
+            scoped_cert_msg cert_msg{};
             DWORD encoding{ 0 };
             DWORD content_type{ 0 };
             DWORD format_type{ 0 };
             if ( !CryptQueryObject(
-                   CERT_QUERY_OBJECT_FILE, path.data(), CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_FORMAT_FLAG_BINARY,
-                   0, &encoding, &content_type, &format_type, std::out_ptr( cert_store ), nullptr, nullptr )
-                 || cert_store == nullptr ) [[unlikely]]
+                   CERT_QUERY_OBJECT_FILE, path.data(), CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
+                   CERT_QUERY_FORMAT_FLAG_BINARY, 0, &encoding, &content_type, &format_type,
+                   std::out_ptr( cert_store ), std::out_ptr( cert_msg ), nullptr )
+                 || cert_store == nullptr || cert_msg == nullptr ) [[unlikely]]
             {
                 return std::nullopt;
             }
-            while ( cert_context.reset( CertEnumCertificatesInStore( cert_store.get(), cert_context.get() ) ), cert_context != nullptr )
-              [[likely]]
+            DWORD signer_info_size{ 0 };
+            if ( !CryptMsgGetParam( cert_msg.get(), CMSG_SIGNER_INFO_PARAM, 0, nullptr, &signer_info_size )
+                 || signer_info_size < sizeof( CMSG_SIGNER_INFO ) ) [[unlikely]]
             {
-                const auto name_len{
-                  CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, nullptr, 0 ) };
-                if ( name_len < 2 ) [[unlikely]] {
-                    continue;
-                }
-                std::wstring name_buf( static_cast< std::size_t >( name_len - 1 ), L'\0' );
-                CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, name_buf.data(), name_len );
-                return name_buf;
+                return std::nullopt;
             }
-            return std::nullopt;
+            const auto signer_info_buffer{
+              std::make_unique_for_overwrite< BYTE[] >( static_cast< std::size_t >( signer_info_size ) ) };
+            if ( !CryptMsgGetParam( cert_msg.get(), CMSG_SIGNER_INFO_PARAM, 0, signer_info_buffer.get(), &signer_info_size ) )
+              [[unlikely]]
+            {
+                return std::nullopt;
+            }
+            const auto& signer_info{ *reinterpret_cast< const CMSG_SIGNER_INFO* >( signer_info_buffer.get() ) };
+            CERT_ID cert_id{};
+            cert_id.dwIdChoice                      = CERT_ID_ISSUER_SERIAL_NUMBER;
+            cert_id.IssuerSerialNumber.Issuer       = signer_info.Issuer;
+            cert_id.IssuerSerialNumber.SerialNumber = signer_info.SerialNumber;
+            const scoped_cert_context cert_context{
+              CertFindCertificateInStore( cert_store.get(), encoding, 0, CERT_FIND_CERT_ID, &cert_id, nullptr ) };
+            if ( cert_context == nullptr ) [[unlikely]] {
+                return std::nullopt;
+            }
+            const auto name_len{
+              CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, nullptr, 0 ) };
+            if ( name_len < 2 ) [[unlikely]] {
+                return std::nullopt;
+            }
+            std::wstring name_buf( static_cast< std::size_t >( name_len - 1 ), L'\0' );
+            CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, name_buf.data(), name_len );
+            return name_buf;
         }
         auto get_version_info( const win32_file_path_buffer_t& path )
         {
