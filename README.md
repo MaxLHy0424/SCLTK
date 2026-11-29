@@ -21,9 +21,6 @@
 - [SCLTK 下载站（Cloudflare Pages）](https://scltk.pages.dev)；
 - [SCLTK 下载站（PinMe）](https://scltk.pinme.dev)。
 
-> [!NOTE]
-> “SCLTK 下载站” 完全开源。如需自行部署，请转到 [SCLTK-Website-Template](https://github.com/MaxLHy0424/SCLTK-Website-Template)。
-
 # 📖 使用指南
 
 ## 0 开始之前
