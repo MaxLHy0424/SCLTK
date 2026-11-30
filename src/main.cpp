@@ -314,9 +314,8 @@ namespace scltk
             DWORD content_type{ 0 };
             DWORD format_type{ 0 };
             if ( !CryptQueryObject(
-                   CERT_QUERY_OBJECT_FILE, path.data(), CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
-                   CERT_QUERY_FORMAT_FLAG_BINARY, 0, &encoding, &content_type, &format_type,
-                   std::out_ptr( cert_store ), std::out_ptr( cert_msg ), nullptr )
+                   CERT_QUERY_OBJECT_FILE, path.data(), CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_FORMAT_FLAG_BINARY,
+                   0, &encoding, &content_type, &format_type, std::out_ptr( cert_store ), std::out_ptr( cert_msg ), nullptr )
                  || cert_store == nullptr || cert_msg == nullptr ) [[unlikely]]
             {
                 return std::nullopt;
@@ -344,8 +343,7 @@ namespace scltk
             if ( cert_context == nullptr ) [[unlikely]] {
                 return std::nullopt;
             }
-            const auto name_len{
-              CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, nullptr, 0 ) };
+            const auto name_len{ CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, nullptr, 0 ) };
             if ( name_len < 2 ) [[unlikely]] {
                 return std::nullopt;
             }
@@ -1277,7 +1275,7 @@ namespace scltk
           .add_back( make_title_text< "[ 关于 ]", 1 >.view() )
           .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
           .add_back(
-            "\n[ 软件名 ]\n\n " INFO_FULL_NAME "\n\n (aka " INFO_SHORT_NAME ")\n\n[ 软件版本 ]\n\n " INFO_VERSION
+            "\n[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME ")\n\n[ 软件版本 ]\n\n " INFO_VERSION
             "\n\n 分支: " INFO_GIT_BRANCH "\n 提交: " INFO_GIT_COMMIT "\n\n[ 开源仓库 ]\n\n " INFO_REPO_URL
             "\n\n[ 许可证 ]\n"sv )
           .add_back(
