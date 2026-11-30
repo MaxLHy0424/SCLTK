@@ -68,7 +68,6 @@ args_linker      := -fuse-ld=lld \
                     -Wl,--icf=all,--build-id=none,--file-alignment=512
 cmd_echo         := /usr/bin/echo
 cmd_upx          := /ucrt64/bin/upx --lzma --best --8-bit --no-align --ultra-brute --all-filters -qqq
-cmd_gpg          := gpg -bs -u $(gpg_key) --yes
 dep_test         := src/main.cpp \
                     src/clear_winhttp_proxy.cpp \
                     src/clear_wininet_proxy.cpp \
@@ -80,7 +79,7 @@ dep_release      := build/manifest.o \
 dep_res          := meta/manifest.rc \
                     meta/manifest.xml \
                     meta/favicon.ico
-.PHONY: toolchain build debug release sign clean
+.PHONY: toolchain build debug release clean
 build: debug release
 debug: build/debug/__debug__.exe
 release: build/release/$(project_name).exe
@@ -92,9 +91,6 @@ toolchain:
      base\
      base-devel\
      binutils
-sign: release
-	@$(cmd_echo) "Signing binaries..."
-	@$(cmd_gpg) build/release/$(project_name).exe
 clean:
 	@$(cmd_echo) "Cleaning..."
 	@/usr/bin/rm -rf build

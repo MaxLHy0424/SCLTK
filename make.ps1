@@ -1,6 +1,5 @@
 param(
-    [string]$target,
-    [string]$gpg_key = ""
+    [string]$target
 )
 function Get-GitInfo {
     $in_repo = & git rev-parse --is-inside-work-tree 2>$null
@@ -30,10 +29,6 @@ function Get-GitInfo {
         commit = $commit
     }
 }
-if ($target -eq 'sign' -and [string]::IsNullOrEmpty($gpg_key)) {
-    Write-Error "Please provide your GPG key ID when target is 'sign'."
-    exit 1
-}
 $meta_info = Get-Content -Raw -Path ".\meta\info.json" | ConvertFrom-Json
 $make_path = (Get-Command make -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Path
 if ($make_path) {
@@ -62,5 +57,5 @@ if (-not (Test-Path $old_info) -or (Get-FileHash $old_info).Hash -ne (Get-FileHa
 else {
     Remove-Item -Path $new_info
 }
-& make $target -f ".\meta\main.mk" -j "gpg_key=$gpg_key"
+& make $target -f ".\meta\main.mk" -j
 exit $LASTEXITCODE
