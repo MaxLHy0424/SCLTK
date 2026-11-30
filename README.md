@@ -10,6 +10,9 @@
 </div>
 
 > [!IMPORTANT]
+> 本分支为 SCLTK 下一个主要更新的实验性分支。
+
+> [!IMPORTANT]
 > SCLTK 仅适用于 Microsoft Windows。
 
 # 📦 获取
@@ -17,9 +20,7 @@
 可从下列页面中获取 SCLTK：
 
 - [本仓库发行版页面](https://github.com/MaxLHy0424/SCLTK/releases)；
-- [SCLTK 下载站（Vercel）](https://scltk.maxlhy0424.is-a.dev)；
-- [SCLTK 下载站（Cloudflare Pages）](https://scltk.pages.dev)；
-- [SCLTK 下载站（PinMe）](https://scltk.pinme.dev)。
+- [SCLTK 下载站](https://scltk.maxlhy0424.is-a.dev)。
 
 # 📖 使用指南
 
