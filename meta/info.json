@@ -1,18 +1,6 @@
 {
     "repo_url": "https://github.com/MaxLHy0424/SCLTK",
     "version": "v7.2.3",
-    "editions": [
-        {
-            "key": "mainline",
-            "makefile": "mainline\\main.mk",
-            "full_name": "Student Computer Lab Toolkit - Mainline Edition",
-            "short_name": "SCLTK-Mainline"
-        },
-        {
-            "key": "legacy",
-            "makefile": "legacy\\main.mk",
-            "full_name": "Student Computer Lab Toolkit - Legacy Edition",
-            "short_name": "SCLTK-Legacy"
-        }
-    ]
+    "full_name": "Student Computer Lab Toolkit",
+    "short_name": "SCLTK"
 }

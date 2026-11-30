@@ -2,31 +2,10 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Build SCLTK-Mainline Debug Version",
+            "label": "Build SCLTK Debug Version",
             "type": "shell",
             "command": ".\\make.ps1",
             "args": [
-                "Mainline",
-                "debug"
-            ],
-            "group": {
-                "kind": "test",
-                "isDefault": true
-            },
-            "presentation": {
-                "echo": true,
-                "reveal": "always",
-                "focus": true,
-                "panel": "shared"
-            },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Build SCLTK-Legacy Debug Version",
-            "type": "shell",
-            "command": ".\\make.ps1",
-            "args": [
-                "Legacy",
                 "debug"
             ],
             "group": {

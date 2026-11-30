@@ -1,5 +1,3 @@
 /build/
-/meta/mainline/info.h
-/meta/mainline/info.new.h
-/meta/legacy/info.h
-/meta/legacy/info.new.h
+/meta/info.h
+/meta/info.new.h

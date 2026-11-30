@@ -22,13 +22,7 @@
 #include <fstream>
 #include <inplace_vector>
 #include <random>
-#ifdef SCLTK_MAINLINE
-# include "../meta/mainline/info.h"
-#elifdef SCLTK_LEGACY
-# include "../meta/legacy/info.h"
-#else
-# error "Unknown Edition!"
-#endif
+#include "../meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;
 using namespace cpp_utils::const_string_literals;
@@ -282,58 +276,6 @@ namespace scltk
             } while ( FindNextFileW( find.get(), &find_data ) );
             return RemoveDirectoryW( path.data() ) != 0;
         }
-#ifdef SCLTK_LEGACY
-        auto is_wow64() noexcept
-        {
-            using is_wow64_process_t = BOOL( WINAPI* )( HANDLE, PBOOL );
-            const auto is_wow64_process{
-              std::bit_cast< is_wow64_process_t >( GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "IsWow64Process" ) ) };
-            if ( is_wow64_process == nullptr ) [[unlikely]] {
-                return FALSE;
-            }
-            if ( BOOL value [[indeterminate]]; is_wow64_process( GetCurrentProcess(), &value ) ) [[likely]] {
-                return value;
-            }
-            return FALSE;
-        }
-        class wow64_file_redirect_guard final
-        {
-          private:
-            HMODULE kernel32_dll{ GetModuleHandleW( L"kernel32.dll" ) };
-            PVOID old_value{ nullptr };
-            bool disabled{ false };
-          public:
-            auto operator=( const wow64_file_redirect_guard& ) -> wow64_file_redirect_guard& = delete;
-            auto operator=( wow64_file_redirect_guard&& ) -> wow64_file_redirect_guard&      = delete;
-            wow64_file_redirect_guard() noexcept
-            {
-                if ( kernel32_dll == nullptr ) [[unlikely]] {
-                    return;
-                }
-                const auto fn_disable{ std::bit_cast< BOOL( WINAPI* )( PVOID* ) >(
-                  GetProcAddress( kernel32_dll, "Wow64DisableWow64FsRedirection" ) ) };
-                if ( fn_disable != nullptr ) {
-                    disabled = fn_disable( &old_value );
-                }
-            }
-            wow64_file_redirect_guard( const wow64_file_redirect_guard& ) = delete;
-            wow64_file_redirect_guard( wow64_file_redirect_guard&& )      = delete;
-            ~wow64_file_redirect_guard() noexcept
-            {
-                if ( !disabled ) [[unlikely]] {
-                    return;
-                }
-                if ( kernel32_dll == nullptr ) [[unlikely]] {
-                    return;
-                }
-                const auto fn_revert{ std::bit_cast< BOOL( WINAPI* )( PVOID ) >(
-                  GetProcAddress( kernel32_dll, "Wow64RevertWow64FsRedirection" ) ) };
-                if ( fn_revert != nullptr ) {
-                    fn_revert( old_value );
-                }
-            }
-        };
-#endif
         auto convert_i16_to_hex_fixed_wchar4( unsigned short n ) noexcept
         {
             char a [[indeterminate]][ 4 ];
@@ -1523,9 +1465,6 @@ namespace scltk
         auto reset_hosts() noexcept
         {
             cpp_utils::print_without_formatting( " -> 重置 Hosts.\n"sv );
-#ifdef SCLTK_LEGACY
-            const wow64_file_redirect_guard _;
-#endif
             constexpr auto hosts_path{ LR"(C:\Windows\System32\drivers\etc\hosts)" };
             const auto original_attrs{ GetFileAttributesW( hosts_path ) };
             if ( original_attrs != INVALID_FILE_ATTRIBUTES ) [[likely]] {
@@ -1585,16 +1524,6 @@ namespace scltk
         }
         auto relaunch_network_adapters() noexcept
         {
-#ifdef SCLTK_LEGACY
-            if ( is_wow64() ) {
-                cpp_utils::print_without_formatting(
-                  "\n"
-                  " (i) 由于 Windows 系统限制,\n"
-                  "     无法重启网络适配器,\n"
-                  "     请手动重启.\n"sv );
-                return;
-            }
-#endif
             cpp_utils::print_without_formatting( " -> 重启网络适配器.\n"sv );
             struct null_dev_info_handle_checker final
             {

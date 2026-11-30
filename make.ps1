@@ -1,5 +1,4 @@
 param(
-    [string]$edition,
     [string]$target,
     [string]$gpg_key = ""
 )
@@ -36,36 +35,21 @@ if ($target -eq 'sign' -and [string]::IsNullOrEmpty($gpg_key)) {
     exit 1
 }
 $meta_info = Get-Content -Raw -Path ".\meta\info.json" | ConvertFrom-Json
-$current_edition = $meta_info.editions | Where-Object { $_.key -eq $edition }
-if (-not $current_edition) {
-    Write-Error "Unknown edition!"
-    exit 1
-}
 $make_path = (Get-Command make -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Path
 if ($make_path) {
     $msys_root = Split-Path -Path (Split-Path -Path (Split-Path -Path $make_path -Parent) -Parent) -Parent
-    $toolchain_name = switch ($current_edition.key.ToLower()) {
-        'mainline' { 'ucrt64' }
-        'legacy'   { 'mingw32' }
-    }
-    if ($toolchain_name) {
-        $toolchain_bin = Join-Path -Path $msys_root -ChildPath "$toolchain_name\bin"
-        if (Test-Path -Path $toolchain_bin) {
-            $env:PATH = "$toolchain_bin;$env:PATH"
-        }
+    $toolchain_bin = Join-Path -Path $msys_root -ChildPath "ucrt64\bin"
+    if (Test-Path -Path $toolchain_bin) {
+        $env:PATH = "$toolchain_bin;$env:PATH"
     }
 }
 $git_info = Get-GitInfo
-$meta_dir = Join-Path -Path "meta" -ChildPath $edition
-$old_info = Join-Path -Path $meta_dir -ChildPath "info.h"
-$new_info = Join-Path -Path $meta_dir -ChildPath "info.new.h"
-if (-not (Test-Path $meta_dir)) {
-    New-Item -Path $meta_dir -ItemType Directory -Force | Out-Null
-}
+$old_info = ".\meta\info.h"
+$new_info = ".\meta\info.new.h"
 $content = @"
 #pragma once
-#define INFO_FULL_NAME  "$($current_edition.full_name)"
-#define INFO_SHORT_NAME "$($current_edition.short_name)"
+#define INFO_FULL_NAME  "$($meta_info.full_name)"
+#define INFO_SHORT_NAME "$($meta_info.short_name)"
 #define INFO_REPO_URL   "$($meta_info.repo_url)"
 #define INFO_VERSION    "$($meta_info.version)"
 #define INFO_GIT_BRANCH "$($git_info.branch)"
@@ -78,5 +62,5 @@ if (-not (Test-Path $old_info) -or (Get-FileHash $old_info).Hash -ne (Get-FileHa
 else {
     Remove-Item -Path $new_info
 }
-& make $target -f ".\meta\$($current_edition.makefile)" -j "gpg_key=$gpg_key"
+& make $target -f ".\meta\main.mk" -j "gpg_key=$gpg_key"
 exit $LASTEXITCODE

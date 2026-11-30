@@ -1,10 +1,9 @@
 include_path     := include
 cpp_utils_path   := $(include_path)/cpp_utils
 include $(cpp_utils_path)/all.mk
-project_name     := SCLTK-Mainline
+project_name     := SCLTK
 compiler         := /ucrt64/bin/g++
 args_arch        := -march=x86-64 -mtune=generic -msse3 -mfpmath=sse
-args_defines     := -DSCLTK_MAINLINE
 args_std         := gnu++26
 args_warning     := -W{all,extra,effc++,pedantic,cast-align,logical-op,redundant-decls,shadow,strict-null-sentinel}
 args_opt_debug   := -Og -fno-omit-frame-pointer
@@ -58,7 +57,7 @@ args_extra       := $(cpp_utils_windows_impl_nt0600_args)
 input_charset    := utf-8
 output_charset   := gbk
 args_base        := -pipe -finput-charset=$(input_charset) -fexec-charset=$(output_charset) \
-                    -std=$(args_std) $(args_warning) $(args_defines) $(args_include) \
+                    -std=$(args_std) $(args_warning) $(args_include) \
                     $(args_library) $(args_extra)
 args_debug       := -g3 -fuse-ld=lld -DDEBUG $(args_base) $(args_opt_debug) -fstack-protector-all -fstack-clash-protection
 args_release     := -DNDEBUG -static $(args_base) $(args_opt_release)
@@ -73,18 +72,18 @@ cmd_gpg          := gpg -bs -u $(gpg_key) --yes
 dep_test         := src/main.cpp \
                     src/clear_winhttp_proxy.cpp \
                     src/clear_wininet_proxy.cpp \
-                    meta/mainline/info.h \
+                    meta/info.h \
                     $(cpp_utils_all_files)
 dep_debug        := src/*.cpp
-dep_release      := build/mainline/manifest.o \
+dep_release      := build/manifest.o \
                     src/*.cpp
 dep_res          := meta/manifest.rc \
                     meta/manifest.xml \
                     meta/favicon.ico
 .PHONY: toolchain build debug release sign clean
 build: debug release
-debug: build/mainline/debug/__debug__.exe
-release: build/mainline/release/$(project_name).exe
+debug: build/debug/__debug__.exe
+release: build/release/$(project_name).exe
 toolchain:
 	/usr/bin/pacman -Sy --noconfirm --needed\
      mingw-w64-ucrt-x86_64-toolchain\
@@ -95,35 +94,35 @@ toolchain:
      binutils
 sign: release
 	@$(cmd_echo) "Signing binaries..."
-	@$(cmd_gpg) build/mainline/release/$(project_name).exe
+	@$(cmd_gpg) build/release/$(project_name).exe
 clean:
 	@$(cmd_echo) "Cleaning..."
-	@/usr/bin/rm -rf build/mainline
-	@/usr/bin/rm -rf meta/mainline/info.h
-build/mainline/debug/__debug__.exe: $(dep_test) \
-                                    build/mainline/debug/.gitkeep
+	@/usr/bin/rm -rf build
+	@/usr/bin/rm -rf meta/info.h
+build/debug/__debug__.exe: $(dep_test) \
+                           build/debug/.gitkeep
 	@$(cmd_echo) "Compiling '$@'..."
 	@$(compiler) $(dep_debug) $(args_debug) -o $@
-build/mainline/release/$(project_name).exe: $(dep_test) \
-                                            $(dep_release) \
-                                            build/mainline/release/.gitkeep
+build/release/$(project_name).exe: $(dep_test) \
+                                   $(dep_release) \
+                                   build/release/.gitkeep
 	@$(cmd_echo) "Compiling '$@'..."
 	@$(compiler) $(dep_release) $(args_release) $(args_arch) $(args_linker) -o $@
 	@$(cmd_echo) "Compressing '$@'..."
 	@$(cmd_upx) $@
-build/mainline/manifest.o: $(dep_res) \
-                           build/mainline/.gitkeep
+build/manifest.o: $(dep_res) \
+                  build/.gitkeep
 	@$(cmd_echo) "Generating '$@'..."
-	@/usr/bin/windres -i $< -o $@ $(args_defines) -c 65001 -F pe-x86-64
-build/mainline/.gitkeep:
+	@/usr/bin/windres -i $< -o $@ -c 65001 -F pe-x86-64
+build/.gitkeep:
 	@$(cmd_echo) "Creating '$@'..."
-	@/usr/bin/mkdir build/mainline -p
+	@/usr/bin/mkdir build -p
 	@/usr/bin/touch $@
-build/mainline/debug/.gitkeep: build/mainline/.gitkeep
+build/debug/.gitkeep: build/.gitkeep
 	@$(cmd_echo) "Creating '$@'..."
-	@/usr/bin/mkdir build/mainline/debug -p
+	@/usr/bin/mkdir build/debug -p
 	@/usr/bin/touch $@
-build/mainline/release/.gitkeep: build/mainline/.gitkeep
+build/release/.gitkeep: build/.gitkeep
 	@$(cmd_echo) "Creating '$@'..."
-	@/usr/bin/mkdir build/mainline/release -p
+	@/usr/bin/mkdir build/release -p
 	@/usr/bin/touch $@

@@ -32,12 +32,11 @@
 
 ## 1 启动
 
-SCLTK-Mainline 的发行版文件名为 `SCLTK-Mainline.exe`，SCLTK-Legacy 的发行版文件名为 `SCLTK-Legacy.exe`。两者支持的 Windows 如下：
+SCLTK 的发行版文件名为 `SCLTK.exe`，支持的 Windows 如下：
 
-| 项目           | Windows 版本                                       | Windows 架构 |
-| -------------- | -------------------------------------------------- | ------------ |
-| SCLTK-Mainline | Windows 7/8/8.1（需安装 KB2999226），Windows 10/11 | 64 位        |
-| SCLTK-Legacy   | Windows 7/8/8.1/10/11                              | 32/64 位     |
+| 项目  | Windows 版本                                       | Windows 架构 |
+| ----- | -------------------------------------------------- | ------------ |
+| SCLTK | Windows 7/8/8.1（需安装 KB2999226），Windows 10/11 | 64 位        |
 
 ## 2 常规操作
 
@@ -53,7 +52,7 @@ SCLTK-Mainline 的发行版文件名为 `SCLTK-Mainline.exe`，SCLTK-Legacy 的�
   `> 配置`
 
 > [!NOTE]
-> 配置文件 `SCLTK-Mainline.conf` / `SCLTK-Legacy.conf` 中以 `#` 开头的行是注释。\
+> 配置文件 `SCLTK.conf` 中以 `#` 开头的行是注释。\
 > 配置文件头部注释为 SCLTK 自动生成。
 >
 > 配置解析规则如下：
@@ -170,7 +169,7 @@ restore_helper: "abc toolkit.exe" restore
 
 ## 自定义规则乱码
 
-请尝试将配置文件 `SCLTK-Mainline.conf` / `SCLTK-Legacy.conf` 使用 UTF-8 编码重新保存后重新启动 SCLTK。
+请尝试将配置文件 `SCLTK.conf` 使用 UTF-8 编码重新保存后重新启动 SCLTK。
 
 ## 有时 SCLTK 窗口内的项目无法点击
 
@@ -186,16 +185,14 @@ restore_helper: "abc toolkit.exe" restore
 
 # 🛠️ 二次开发
 
-首先，请确保您已经安装了 [msys2](https://www.msys2.org)，并在 [msys2](https://www.msys2.org) 已安装软件包 `make` 和 `git`，[msys2](https://www.msys2.org) 的 `ucrt64`、`mingw32`、`msys` 环境应当添加到环境变量中。
+首先，请确保您已经安装了 [msys2](https://www.msys2.org)，并在 [msys2](https://www.msys2.org) 已安装软件包 `make` 和 `git`，[msys2](https://www.msys2.org) 的 `ucrt64`、`msys` 环境应当添加到环境变量中。
 
 然后，使用 git 克隆本仓库到本地。
-
-本仓库支持构建 SCLTK-Mainline 与 SCLTK-Legacy。如需构建 SCLTK-Mainline，则下文中的 `<scltk-edition>` 为 `mainline`；如需构建 SCLTK-Legacy，则下文中的 `<scltk-edition>` 为 `legacy`
 
 接下来，在仓库本地目录下打开终端（不是 [msys2](https://www.msys2.org) 的），执行：
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target toolchain
+.\make.ps1 -target toolchain
 ```
 
 脚本将会自动安装工具链和依赖库。
@@ -206,27 +203,27 @@ restore_helper: "abc toolkit.exe" restore
 构建可使用：
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target build
+.\make.ps1 -target build
 ```
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target debug
+.\make.ps1 -target debug
 ```
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target release
+.\make.ps1 -target release
 ```
 
 更新工具链，可使用：
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target toolchain
+.\make.ps1 -target toolchain
 ```
 
 构建并打包 `build/release` 下的可执行文件和 `LICENSE.txt` 并签名，可使用：
 
 ```pwsh
-.\make.ps1 -edition <scltk-edition> -target sign -gpg_key=<key-id>
+.\make.ps1 -target sign -gpg_key=<key-id>
 ```
 
 其中，`<key-id>` 为签名所需的 GnuPG 密钥 ID。签名时所使用的 `gpg.exe` 为 `where.exe gpg.exe` 第一行的输出。
@@ -235,7 +232,7 @@ restore_helper: "abc toolkit.exe" restore
 > 发布时，推荐使用如下命令：
 >
 > ```pwsh
-> .\make.ps1 -edition <scltk-edition> -target clean && .\make.ps1 -edition <scltk-edition> -target sign -gpg_key=<key-id>
+> .\make.ps1 -target clean && .\make.ps1 -target sign -gpg_key=<key-id>
 > ```
 
 > [!WARNING]
