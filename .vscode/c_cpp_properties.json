@@ -2,7 +2,7 @@
     "version": 4,
     "configurations": [
         {
-            "name": "SCLTK",
+            "name": "Win32",
             "includePath": [
                 "${workspaceFolder}/*",
                 "${workspaceFolder}/include/*"
@@ -14,7 +14,7 @@
             "intelliSenseMode": "windows-gcc-x64",
             "cStandard": "gnu23",
             "cppStandard": "gnu++26",
-            "mergeConfigurations": false,
+            "mergeConfigurations": true,
             "configurationProvider": "ms-vscode.makefile-tools"
         }
     ]
