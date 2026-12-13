@@ -1105,48 +1105,6 @@ namespace scltk
         args.parent_ui.set_text( args.node_index, make_executor_mode_ui_text() );
         return func_back;
     }
-    namespace details_
-    {
-        constexpr auto forced_show_enabled{ false };
-        auto forced_show( const std::atomic_flag* stop_token ) noexcept
-        {
-            if constexpr ( forced_show_enabled ) {
-                con.forced_show_until( 50ms, [ stop_token ] noexcept
-                {
-                    return stop_token->test( std::memory_order_acquire );
-                } );
-            }
-        }
-    }
-    [[nodiscard]] auto create_background_threads()
-    {
-        static constexpr std::array funcs{ details_::forced_show };
-        static std::atomic_flag stop_source{};
-        struct background_thread_manager final
-        {
-            std::inplace_vector< std::thread, funcs.size() > threads{};
-            auto operator=( const background_thread_manager& ) -> background_thread_manager&     = delete;
-            auto operator=( background_thread_manager&& ) noexcept -> background_thread_manager& = default;
-            background_thread_manager()
-            {
-                for ( const auto& func : funcs ) {
-                    threads.unchecked_emplace_back( func, &std::as_const( stop_source ) );
-                }
-            }
-            background_thread_manager( const background_thread_manager& )     = delete;
-            background_thread_manager( background_thread_manager&& ) noexcept = default;
-            ~background_thread_manager() noexcept
-            {
-                ( void ) stop_source.test_and_set( std::memory_order_release );
-                for ( auto& thread : threads ) {
-                    if ( thread.joinable() ) [[likely]] {
-                        thread.join();
-                    }
-                }
-            }
-        };
-        return background_thread_manager{};
-    }
     auto show_homepage_ui()
     {
         cpp_utils::console_ui ui{ scltk::con };
@@ -1183,10 +1141,6 @@ auto main() -> int
       .enable_window_minimize_ctrl( false );
     cpp_utils::print_without_formatting( " -> 准备就绪."sv );
     scltk::enable_privileges();
-    // 暂时禁用
-#if false
-    const auto _{ scltk::create_background_threads() };
-#endif
     scltk::show_homepage_ui();
     cpp_utils::print_without_formatting( " -> 清理资源."sv );
     return EXIT_SUCCESS;
