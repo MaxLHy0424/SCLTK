@@ -1,3 +1,5 @@
 /build/
 /src/meta/info.h
 /compile_commands.json
+/.clice
+/build
