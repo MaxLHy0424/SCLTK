@@ -3,13 +3,14 @@
         "clice-io.clice",
         "ms-vscode.cpptools",
         "ms-vscode.cmake-tools",
+        "ms-vscode.powershell",
         "ms-vscode.hexeditor",
-        "yzhang.markdown-all-in-one",
         "redhat.vscode-xml",
+        "tamasfe.even-better-toml",
         "willasm.rc-script",
+        "yzhang.markdown-all-in-one",
         "github.remotehub",
         "github.vscode-pull-request-github",
         "streetsidesoftware.code-spell-checker",
-        "tamasfe.even-better-toml",
     ]
 }

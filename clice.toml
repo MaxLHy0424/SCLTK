@@ -1,7 +1,7 @@
 default_configuration = "debug"
-cache_dir = "build/.clice"
-precompiled_dir = "build/.clice/precompiled"
-logging_dir = "build/.clice/logs"
+cache_dir = ".clice"
+precompiled_dir = ".clice/precompiled"
+logging_dir = ".clice/logs"
 poll_seconds = 15
 
 [cache]
