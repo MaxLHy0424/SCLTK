@@ -1,5 +1,4 @@
-cpp_utils_all_files                := $(cpp_utils_path)/compiler.hpp \
-                                      $(cpp_utils_path)/const_string.hpp \
+cpp_utils_all_files                := $(cpp_utils_path)/const_string.hpp \
 					                  $(cpp_utils_path)/meta.hpp \
 					                  $(cpp_utils_path)/pointer.hpp \
 									  $(cpp_utils_path)/print.hpp \

@@ -6,19 +6,16 @@
 #define NOCOMM
 #define NOSOUND
 #define NORPC
-#include <initguid.h>
-#include <winsock2.h>
-#define TRE_WCHAR
-#define TRE_MULTIBYTE
-#include <cfgmgr32.h>
 #include <cpp_utils/const_string.hpp>
 #include <cpp_utils/meta.hpp>
 #include <cpp_utils/windows_console.hpp>
+#include <initguid.h>
 #include <setupapi.h>
-#include <tre/tre.h>
 #include <wincrypt.h>
+//
+#include <cfgmgr32.h>
+#include <winsock2.h>
 #include <atomic>
-#include <charconv>
 #include <cstring>
 #include <fstream>
 #include <inplace_vector>
@@ -35,7 +32,6 @@ namespace scltk
     constexpr SHORT console_width{ 50 };
     constexpr SHORT console_height{ 25 };
     constexpr UINT charset_id{ 936 };
-    constexpr const auto& config_file_name{ L"" INFO_SHORT_NAME ".conf" };
     constexpr auto func_back{ cpp_utils::console_ui::func_back };
     constexpr auto func_exit{ cpp_utils::console_ui::func_exit };
     template < cpp_utils::const_string Title, std::size_t NewLineCount >
@@ -106,38 +102,6 @@ namespace scltk
         {
             return ch >= L'0' && ch <= L'9';
         };
-        template < cpp_utils::character CharT >
-        constexpr auto is_whitespace( const CharT ch ) noexcept
-        {
-            switch ( ch ) {
-                case static_cast< CharT >( '\t' ) :
-                case static_cast< CharT >( '\v' ) :
-                case static_cast< CharT >( '\f' ) :
-                case static_cast< CharT >( ' ' ) : return true;
-            }
-            return false;
-        }
-        template < cpp_utils::character CharT >
-        constexpr auto trim_leading_whitespace( std::basic_string_view< CharT > text ) noexcept
-        {
-            while ( !text.empty() && is_whitespace( text.front() ) ) {
-                text.remove_prefix( 1 );
-            }
-            return text;
-        }
-        template < cpp_utils::character CharT >
-        constexpr auto trim_trailing_whitespace( std::basic_string_view< CharT > text ) noexcept
-        {
-            while ( !text.empty() && is_whitespace( text.back() ) ) {
-                text.remove_suffix( 1 );
-            }
-            return text;
-        }
-        template < cpp_utils::character CharT >
-        constexpr auto trim_whitespace( const std::basic_string_view< CharT > text ) noexcept
-        {
-            return trim_trailing_whitespace( trim_leading_whitespace( text ) );
-        }
         template < cpp_utils::character CharT, typename... Args >
             requires(
               ( std::same_as< std::decay_t< Args >, std::basic_string< CharT > >
@@ -150,65 +114,6 @@ namespace scltk
             ( result.append( std::forward< Args >( strings ) ), ... );
             return result;
         }
-        class scoped_wregex final
-        {
-          private:
-            std::wstring pattern_{};
-            regex_t rx_{};
-            bool valid_{};
-            auto cleanup_() noexcept
-            {
-                if ( valid_ ) [[likely]] {
-                    tre_regfree( &rx_ );
-                    valid_ = false;
-                }
-            }
-          public:
-            auto valid() const noexcept
-            {
-                return valid_;
-            }
-            const auto& get_pattern() const noexcept
-            {
-                return pattern_;
-            }
-            auto match( const wchar_t* const text ) const noexcept
-            {
-                if ( !valid_ ) [[unlikely]] {
-                    return false;
-                }
-                return tre_regwexec( &rx_, text, 0, nullptr, 0 ) == 0;
-            }
-            auto operator=( const scoped_wregex& ) -> scoped_wregex& = delete;
-            auto operator=( scoped_wregex&& other ) noexcept -> scoped_wregex&
-            {
-                if ( this != &other ) {
-                    cleanup_();
-                    pattern_     = std::move( other.pattern_ );
-                    rx_          = other.rx_;
-                    valid_       = other.valid_;
-                    other.valid_ = false;
-                }
-                return *this;
-            }
-            scoped_wregex( const std::wstring_view pattern ) noexcept
-              : pattern_( pattern )
-            {
-                valid_ = ( tre_regwcomp( &rx_, pattern_.data(), REG_EXTENDED | REG_NOSUB ) == 0 );
-            }
-            scoped_wregex( const scoped_wregex& ) = delete;
-            scoped_wregex( scoped_wregex&& other ) noexcept
-              : pattern_{ std::move( other.pattern_ ) }
-              , rx_{ other.rx_ }
-              , valid_{ other.valid_ }
-            {
-                other.valid_ = false;
-            }
-            ~scoped_wregex() noexcept
-            {
-                cleanup_();
-            }
-        };
         template < cpp_utils::const_wstring... Items >
         using make_const_wstring_list_t = cpp_utils::type_list< std::constant_wrapper< Items >... >;
         using win32_file_path_buffer_t  = std::array< wchar_t, MAX_PATH >;
@@ -225,33 +130,6 @@ namespace scltk
         {
             CryptMsgClose( h );
         } ) >;
-        class file_locker final
-        {
-          private:
-            HANDLE file_handle_;
-            bool locked_;
-          public:
-            auto operator=( const file_locker& ) -> file_locker& = delete;
-            auto operator=( file_locker&& ) -> file_locker&      = delete;
-            file_locker( const HANDLE file_handle ) noexcept
-              : file_handle_{ file_handle }
-              , locked_{ false }
-            {
-                OVERLAPPED overlapped{};
-                if ( LockFileEx( file_handle_, LOCKFILE_EXCLUSIVE_LOCK, 0, 0xFFFFFFFF, 0xFFFFFFFF, &overlapped ) ) [[likely]] {
-                    locked_ = true;
-                }
-            }
-            file_locker( const file_locker& )     = delete;
-            file_locker( file_locker&& ) noexcept = delete;
-            ~file_locker() noexcept
-            {
-                if ( locked_ ) [[likely]] {
-                    OVERLAPPED overlapped{};
-                    UnlockFileEx( file_handle_, 0, 0xFFFFFFFF, 0xFFFFFFFF, &overlapped );
-                }
-            }
-        };
         auto remove_directory( const std::wstring_view path ) -> bool
         {
             WIN32_FIND_DATAW find_data [[indeterminate]];
@@ -277,25 +155,6 @@ namespace scltk
                 }
             } while ( FindNextFileW( find.get(), &find_data ) );
             return RemoveDirectoryW( path.data() ) != 0;
-        }
-        auto convert_i16_to_hex_fixed_wchar4( unsigned short n ) noexcept
-        {
-            char a [[indeterminate]][ 4 ];
-            const auto ret{ std::to_chars( a, a + 4, n, 16 ) };
-            const auto written_size{ static_cast< std::size_t >( ret.ptr - a ) };
-            std::array< wchar_t, 4 > str [[indeterminate]];
-            for ( auto i{ 0uz }; i < 4uz - written_size; ++i ) {
-                str.data()[ i ] = L'0';
-            }
-            for ( auto i{ 4uz - written_size }; i < 4uz; ++i ) {
-                const auto ch{ static_cast< unsigned char >( a[ i - 4uz + written_size ] ) };
-                if ( ch >= 'a' && ch <= 'f' ) {
-                    str.data()[ i ] = static_cast< wchar_t >( ch & 0b11011111 );
-                } else {
-                    str.data()[ i ] = static_cast< wchar_t >( ch );
-                }
-            }
-            return str;
         }
         auto get_proc_path( const cpp_utils::scoped_handle& proc_handle ) noexcept
           -> std::optional< std::pair< win32_file_path_buffer_t, DWORD > >
@@ -352,62 +211,6 @@ namespace scltk
             std::wstring name_buf( static_cast< std::size_t >( name_len - 1 ), L'\0' );
             CertGetNameStringW( cert_context.get(), CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, name_buf.data(), name_len );
             return name_buf;
-        }
-        auto get_version_info( const win32_file_path_buffer_t& path )
-        {
-            using targets = make_const_wstring_list_t< L"FileDescription", L"ProductName", L"LegalCopyright" >;
-            std::vector< std::wstring > result;
-            const auto size{ GetFileVersionInfoSizeW( path.data(), nullptr ) };
-            if ( size == 0 ) {
-                return result;
-            }
-            const auto version_info_buffer{ std::make_unique_for_overwrite< BYTE[] >( static_cast< std::size_t >( size ) ) };
-            if ( !GetFileVersionInfoW( path.data(), 0, size, version_info_buffer.get() ) ) {
-                return result;
-            }
-            struct translation_buffer_type final
-            {
-                WORD language;
-                WORD codepage;
-            };
-            LPVOID translation_buffer [[indeterminate]];
-            UINT translation_size{ 0 };
-            if ( !VerQueryValueW( version_info_buffer.get(), LR"(\VarFileInfo\Translation)", &translation_buffer, &translation_size ) )
-            {
-                return result;
-            }
-            const auto translation_count{ translation_size / sizeof( translation_buffer_type ) };
-            if ( translation_count == 0 ) {
-                return result;
-            }
-            result.reserve( targets::size * translation_count );
-            [ & ]< std::size_t... Is >( std::index_sequence< Is... > )
-            {
-                constexpr auto max_string_length{
-                  std::ranges::max( { targets::template at< Is >::value.size()... } ) + LR"(\StringFileInfo\12345678\)"sv.size() };
-                std::inplace_vector< wchar_t, max_string_length + 1uz > sub_block;
-                LPVOID version_info_buffer_ptr [[indeterminate]];
-                UINT length [[indeterminate]];
-                for ( auto current_count{ 0uz }; current_count < translation_count; ++current_count ) {
-                    const auto& current_buffer{
-                      reinterpret_cast< const translation_buffer_type* >( translation_buffer )[ current_count ] };
-                    for ( const auto& target : { targets::template at< Is >::value.view()... } ) {
-                        sub_block.clear();
-                        sub_block.append_range( LR"(\StringFileInfo\)"sv );
-                        sub_block.append_range( convert_i16_to_hex_fixed_wchar4( current_buffer.language ) );
-                        sub_block.append_range( convert_i16_to_hex_fixed_wchar4( current_buffer.codepage ) );
-                        sub_block.unchecked_emplace_back( L'\\' );
-                        sub_block.append_range( target );
-                        sub_block.unchecked_emplace_back( L'\0' );
-                        if ( VerQueryValueW( version_info_buffer.get(), sub_block.data(), &version_info_buffer_ptr, &length )
-                             && length != 0 )
-                        {
-                            result.emplace_back( static_cast< const wchar_t* >( version_info_buffer_ptr ), length );
-                        }
-                    }
-                }
-            }( std::make_index_sequence< targets::size >{} );
-            return result;
         }
         auto is_cbms_daemon( const PROCESSENTRY32W& proc_entry ) noexcept
         {
@@ -630,601 +433,6 @@ namespace scltk
     {
         cpp_utils::print_without_formatting( " (i) WorkWin 无需恢复, 请直接启动软件.\n"sv );
     } > >;
-    struct runtime_rule_node final
-    {
-        using regex_item_type  = std::vector< details_::scoped_wregex >;
-        using string_item_type = std::vector< std::wstring >;
-        regex_item_type proc_names{};
-        regex_item_type proc_paths{};
-        regex_item_type proc_signs{};
-        regex_item_type proc_vinfos{};
-        string_item_type serv_names{};
-        string_item_type crack_helpers{};
-        string_item_type restore_helpers{};
-    };
-    runtime_rule_node custom_rules;
-    namespace details_
-    {
-        template < bool Stateful, cpp_utils::const_string RawName >
-        class config_node_interface
-        {
-          public:
-            static constexpr auto is_stateful{ Stateful };
-            static constexpr auto raw_name{ RawName };
-            auto load( this auto&& self, const std::string_view line )
-            {
-                if constexpr ( is_stateful ) {
-                    self.load_( line );
-                }
-            }
-            auto reload( this auto&& self, const std::string_view line )
-            {
-                using child_type = std::decay_t< decltype( self ) >;
-                if constexpr ( is_stateful && requires( child_type d ) { d.reload_( line ); } ) {
-                    self.reload_( line );
-                } else {
-                    self.load( line );
-                }
-            }
-            auto sync( this auto&& self, std::ofstream& out )
-            {
-                if constexpr ( is_stateful ) {
-                    out << std::constant_wrapper< cpp_utils::concat_const_string( "["_cs, raw_name, "]\n"_cs ) >::value.view();
-                    self.sync_( out );
-                }
-            }
-            auto before_load( this auto&& self )
-            {
-                using child_type = std::decay_t< decltype( self ) >;
-                if constexpr ( requires( child_type d ) { d.before_load_(); } ) {
-                    self.before_load_();
-                }
-            }
-            auto after_load( this auto&& self )
-            {
-                using child_type = std::decay_t< decltype( self ) >;
-                if constexpr ( requires( child_type d ) { d.after_load_(); } ) {
-                    self.after_load_();
-                }
-            }
-            auto init_ui( this auto&& self, cpp_utils::console_ui& parent_ui )
-            {
-                using child_type = std::decay_t< decltype( self ) >;
-                if constexpr ( requires( child_type d ) { d.init_ui_( parent_ui ); } ) {
-                    self.init_ui_( parent_ui );
-                }
-            }
-            consteval auto ui_count( this auto&& self ) noexcept
-            {
-                using child_type = std::decay_t< decltype( self ) >;
-                if constexpr ( requires {
-                                   { child_type::ui_count_ } -> std::convertible_to< std::size_t >;
-                               } )
-                {
-                    return std::constant_wrapper< static_cast< std::size_t >( child_type::ui_count_ ) >{};
-                } else {
-                    return std::constant_wrapper< 0uz >{};
-                }
-            }
-        };
-        template < typename T >
-        struct is_stateful_config_node final
-        {
-            static constexpr auto value{ T::is_stateful };
-        };
-        template < typename T >
-        struct is_valid_config_node final
-        {
-            static constexpr auto value{ requires {
-                { T::is_stateful } -> std::convertible_to< bool >;
-                cpp_utils::concat_const_string( T::raw_name );
-            } && std::is_default_constructible_v< T > && std::is_same_v< std::decay_t< T >, T > };
-        };
-        template < cpp_utils::const_string RawName, cpp_utils::const_string DisplayName >
-        struct option_info final
-        {
-            static constexpr auto raw_name{ RawName };
-            static constexpr auto display_name{ DisplayName };
-        };
-        template < typename >
-        struct is_option_info final : std::false_type
-        {};
-        template < cpp_utils::const_string RawName, cpp_utils::const_string DisplayName >
-        struct is_option_info< option_info< RawName, DisplayName > > final : std::true_type
-        {};
-        template < typename... Options >
-            requires( is_option_info< Options >::value && ... )
-        struct options_info_table final
-        {
-            using base_type      = cpp_utils::type_list< Options... >;
-            using raw_names_type = cpp_utils::type_list< std::constant_wrapper< Options::raw_name >... >;
-            static consteval auto valid() noexcept
-            {
-                return raw_names_type::unique::size == raw_names_type::size
-                    && []< cpp_utils::const_string... Items >(
-                         const cpp_utils::type_list< std::constant_wrapper< Items >... > ) static constexpr noexcept
-                {
-                    return ( std::ranges::all_of( Items.view(), []( const char ch ) static constexpr noexcept
-                    {
-                        return !is_whitespace< char >( ch ) && ch != '\r' && ch != '\n';
-                    } ) && ... );
-                }( raw_names_type{} );
-            }
-            template < cpp_utils::const_string RawName >
-            static consteval auto contains() noexcept
-            {
-                return raw_names_type::template contains< std::constant_wrapper< RawName > >;
-            }
-            template < cpp_utils::const_string RawName >
-            static consteval auto index_of() noexcept
-            {
-                return raw_names_type::template find_first< std::constant_wrapper< RawName > >;
-            }
-        };
-        template < typename >
-        struct is_valid_options_info_table final : std::false_type
-        {};
-        template < typename... Options >
-        struct is_valid_options_info_table< options_info_table< Options... > > final
-          : std::conditional_t< options_info_table< Options... >::valid(), std::true_type, std::false_type >
-        {};
-        template < cpp_utils::const_string RawName, cpp_utils::const_string DisplayName, bool Atomic, typename OptionsInfoTable >
-            requires( is_valid_options_info_table< OptionsInfoTable >::value == true )
-        class options_config_node final : public config_node_interface< true, RawName >
-        {
-            friend config_node_interface< true, RawName >;
-          private:
-            using info_table_base_type_ = typename OptionsInfoTable::base_type;
-            using value_type_           = std::conditional_t< Atomic, std::atomic_flag, bool >;
-            std::array< value_type_, info_table_base_type_::size > data_{};
-            static constexpr auto enabled_option_value_{ "true"_cs };
-            static constexpr auto disabled_option_value_{ "false"_cs };
-            static constexpr auto splitting_char_{ ':' };
-            static_assert( !is_whitespace< char >( splitting_char_ ) );
-            static auto get_value_( const value_type_& value ) noexcept
-            {
-                if constexpr ( std::is_same_v< value_type_, std::atomic_flag > ) {
-                    return value.test( std::memory_order_acquire );
-                } else {
-                    return value;
-                }
-            }
-            static auto set_value_( value_type_& obj, const bool val ) noexcept
-            {
-                if constexpr ( std::is_same_v< value_type_, std::atomic_flag > ) {
-                    switch ( val ) {
-                        case false : obj.clear( std::memory_order_release ); break;
-                        case true : ( void ) obj.test_and_set( std::memory_order_release ); break;
-                    }
-                } else {
-                    obj = val;
-                }
-            }
-            auto load_( std::string_view line ) noexcept
-            {
-                bool value [[indeterminate]];
-                line = trim_trailing_whitespace( line );
-                if ( line.ends_with( enabled_option_value_.view() ) ) {
-                    line.remove_suffix( enabled_option_value_.size() );
-                    value = true;
-                } else if ( line.ends_with( disabled_option_value_.view() ) ) {
-                    line.remove_suffix( disabled_option_value_.size() );
-                    value = false;
-                } else {
-                    return;
-                }
-                line = trim_trailing_whitespace( line );
-                if ( line.empty() || line.back() != splitting_char_ ) [[unlikely]] {
-                    return;
-                }
-                line.remove_suffix( 1 );
-                line = trim_trailing_whitespace( line );
-                [ & ]< std::size_t... Is >( const std::index_sequence< Is... > ) noexcept
-                {
-                    (
-                      [ & ]< std::size_t I > noexcept
-                    {
-                        if ( info_table_base_type_::template at< I >::raw_name.view() == line ) {
-                            set_value_( std::get< I >( data_ ), value );
-                            return true;
-                        }
-                        return false;
-                    }.template operator()< Is >()
-                      || ... );
-                }( std::make_index_sequence< info_table_base_type_::size >{} );
-            }
-            static auto reload_( const std::string_view ) noexcept
-            {}
-            auto sync_( std::ofstream& out )
-            {
-                [ & ]< std::size_t... Is >( const std::index_sequence< Is... > )
-                {
-                    ( ( out
-                        << info_table_base_type_::template at< Is >::raw_name.view() << splitting_char_ << ' '
-                        << ( get_value_( std::get< Is >( data_ ) ) == true
-                               ? enabled_option_value_.view()
-                               : disabled_option_value_.view() )
-                        << '\n' ),
-                      ... );
-                }( std::make_index_sequence< info_table_base_type_::size >{} );
-            }
-            static auto make_flip_button_text_( const bool current_value ) noexcept
-            {
-                return current_value == true ? " > 禁用 "sv : " > 启用 "sv;
-            }
-            static auto flip_item_value_( const ui_func_args_type args, value_type_& value ) noexcept
-            {
-                const auto value_to_set{ !get_value_( value ) };
-                set_value_( value, value_to_set );
-                args.parent_ui.set_text( args.node_index, make_flip_button_text_( value_to_set ) );
-                return func_back;
-            }
-            static auto make_option_editor_ui_( std::array< value_type_, info_table_base_type_::size >& data_ )
-            {
-                cpp_utils::console_ui ui{ con };
-                ui.reserve( 2 + data_.size() * 2 )
-                  .add_back( make_title_text< "[ 配置 ]", 1 >.view() )
-                  .add_back(
-                    " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity );
-                [ & ]< std::size_t... Is >( const std::index_sequence< Is... > )
-                {
-                    ( ui.add_back(
-                          std::constant_wrapper< cpp_utils::concat_const_string(
-                            "\n[ "_cs, info_table_base_type_::template at< Is >::display_name, " ]\n"_cs ) >::value.view() )
-                        .add_back(
-                          make_flip_button_text_( get_value_( std::get< Is >( data_ ) ) ),
-                          std::bind_back< flip_item_value_ >( std::ref( std::get< Is >( data_ ) ) ),
-                          cpp_utils::console_text::foreground_red | cpp_utils::console_text::foreground_green ),
-                      ... );
-                }( std::make_index_sequence< info_table_base_type_::size >{} );
-                ui.show();
-                return func_back;
-            }
-            auto init_ui_( cpp_utils::console_ui& ui )
-            {
-                ui.add_back( make_item_text< DisplayName >.view(), std::bind_back< make_option_editor_ui_ >( std::ref( data_ ) ) );
-            }
-            static constexpr auto ui_count_{ 1uz };
-          public:
-            template < cpp_utils::const_string OptionRawName >
-                requires( OptionsInfoTable::template contains< OptionRawName >() )
-            constexpr auto&& at( this auto&& self ) noexcept
-            {
-                return std::get< OptionsInfoTable::template index_of< OptionRawName >() >( self.data_ );
-            }
-            auto operator=( const options_config_node& ) -> options_config_node&     = delete;
-            auto operator=( options_config_node&& ) noexcept -> options_config_node& = delete;
-            options_config_node() noexcept                                           = default;
-            options_config_node( const options_config_node& )                        = delete;
-            options_config_node( options_config_node&& ) noexcept                    = delete;
-            ~options_config_node() noexcept                                          = default;
-        };
-    }
-    class options_title_ui final : public details_::config_node_interface< false, "options_title_ui" >
-    {
-        friend options_title_ui::config_node_interface;
-      private:
-        static auto init_ui_( cpp_utils::console_ui& ui )
-        {
-            ui.add_back( "\n[ 选项 ]\n"sv );
-        }
-        static constexpr auto ui_count_{ 1uz };
-      public:
-        options_title_ui() noexcept  = default;
-        ~options_title_ui() noexcept = default;
-    };
-    using crack_restore_config = details_::options_config_node<
-      "crack_restore", "破解与恢复", false,
-      details_::options_info_table< details_::option_info< "crack_at_startup", "启动时破解" > > >;
-    using window_config = details_::options_config_node<
-      "window", "窗口显示", true, details_::options_info_table< details_::option_info< "forced_show", "置顶窗口" > > >;
-    class custom_rules_config final : public details_::config_node_interface< true, "custom_rules" >
-    {
-        friend custom_rules_config::config_node_interface;
-      private:
-        template < cpp_utils::const_wstring Flag, auto& Items >
-            requires( std::ranges::none_of( Flag.view(), details_::is_whitespace< wchar_t > ) )
-        struct custom_rule_binding_ final
-        {
-            static constexpr auto flag{ Flag };
-            static constexpr auto& items{ Items };
-        };
-        using custom_rule_bindings_ = cpp_utils::type_list<
-          custom_rule_binding_< L"proc_name"_cs, custom_rules.proc_names >,
-          custom_rule_binding_< L"proc_path"_cs, custom_rules.proc_paths >,
-          custom_rule_binding_< L"proc_sign"_cs, custom_rules.proc_signs >,
-          custom_rule_binding_< L"proc_vinfo"_cs, custom_rules.proc_vinfos >,
-          custom_rule_binding_< L"serv_name"_cs, custom_rules.serv_names >,
-          custom_rule_binding_< L"crack_helper"_cs, custom_rules.crack_helpers >,
-          custom_rule_binding_< L"restore_helper"_cs, custom_rules.restore_helpers > >;
-        static constexpr auto splitting_char_{ ':' };
-        static_assert( !details_::is_whitespace< char >( splitting_char_ ) );
-        static auto load_( const std::string_view utf8_line )
-        {
-            const auto _{ cpp_utils::to_wstring( utf8_line, CP_UTF8 ) };
-            if ( !_.has_value() ) [[unlikely]] {
-                return;
-            }
-            auto line{ details_::trim_whitespace< wchar_t >( _.value() ) };
-            [ & ]< std::size_t... Is >( const std::index_sequence< Is... > )
-            {
-                ( [ & ]
-                {
-                    using current_binding = custom_rule_bindings_::at< Is >;
-                    if ( !line.starts_with( current_binding::flag.view() ) ) {
-                        return false;
-                    }
-                    line.remove_prefix( current_binding::flag.size() );
-                    line = details_::trim_leading_whitespace( line );
-                    if ( line.empty() || line.front() != static_cast< wchar_t >( splitting_char_ ) ) [[unlikely]] {
-                        return false;
-                    }
-                    line.remove_prefix( 1 );
-                    line = details_::trim_leading_whitespace( line );
-                    if ( line.empty() ) [[unlikely]] {
-                        return true;
-                    }
-                    current_binding::items.emplace_back( line );
-                    return true;
-                }() || ... );
-            }( std::make_index_sequence< custom_rule_bindings_::size >{} );
-        }
-        static auto sync_( std::ofstream& out )
-        {
-            [ & ]< std::size_t... Is >( const std::index_sequence< Is... > )
-            {
-                ( [ & ]
-                {
-                    using current_binding = custom_rule_bindings_::at< Is >;
-                    const auto _{ cpp_utils::to_string( current_binding::flag.view(), CP_UTF8 ) };
-                    if ( !_.has_value() ) [[unlikely]] {
-                        return;
-                    }
-                    const auto& flag{ _.value() };
-                    for ( const auto& item : current_binding::items ) {
-                        const auto line{ cpp_utils::to_string( [ & ] noexcept -> std::wstring_view
-                        {
-                            if constexpr ( std::is_same_v< std::decay_t< decltype( item ) >, details_::scoped_wregex > ) {
-                                return item.get_pattern();
-                            } else {
-                                return item;
-                            }
-                        }(), CP_UTF8 ) };
-                        if ( line.has_value() ) [[likely]] {
-                            out << flag << splitting_char_ << ' ' << line.value() << '\n';
-                        }
-                    }
-                }(), ... );
-            }( std::make_index_sequence< custom_rule_bindings_::size >{} );
-        }
-        static auto before_load_() noexcept
-        {
-            []< std::size_t... Is >( const std::index_sequence< Is... > ) static noexcept
-            {
-                ( custom_rule_bindings_::at< Is >::items.clear(), ... );
-            }( std::make_index_sequence< custom_rule_bindings_::size >{} );
-        }
-        static auto show_help_info_()
-        {
-            cpp_utils::console_ui ui{ con };
-            ui.reserve( 3 )
-              .add_back( make_title_text< "[ 配置 ]", 1 >.view() )
-              .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
-              .add_back(
-                "\n 自定义规则格式为 <flag>{空格}:{空格}<item>\n"
-                " 说明内容带有 (RX) 的 <flag>, 使用正则表达式\n"
-                " (调用 TRE, 使用 POSIX ERE 语法, 大小写敏感).\n"
-                " 合法的 <flag> 如下 (大小写敏感):\n"
-                "  proc_name - 进程名称 (RX).\n"
-                "   示例: ^abc_client[0-9]{10}\\.exe$\n"
-                "  proc_path - 进程文件的路径 (RX).\n"
-                "   示例: ^C:\\\\[a-z][0-9]{9}\\\\[a-z]{10}\\.exe$\n"
-                "  proc_sign - 进程文件的数字签名签名者 (RX).\n"
-                "   示例: ^ABC eClass [a-z]{5}$\n"
-                "  proc_vinfo\n"
-                "  - 进程文件的 \"文件说明\" \"产品名称\" \"版权\" (RX).\n"
-                "   示例: ^Copyright [0-9]{4} ABC eClass\\.$\n"
-                "  serv_name - 服务名称.\n"
-                "   示例: abc_eclass\n"
-                "  crack_helper - 破解时执行的程序的命令行.\n"
-                "   示例: \"abc toolkit.exe\" crack\n"
-                "  restore_helper - 恢复时执行的程序的命令行.\n"
-                "   示例: \"abc toolkit.exe\" restore"sv )
-              .show();
-            return func_back;
-        }
-        static auto init_ui_( cpp_utils::console_ui& ui )
-        {
-            ui.add_back( "\n[ 自定义规则 ]\n"sv ).add_back( " > 查看帮助信息 "sv, show_help_info_ );
-        }
-        static constexpr auto ui_count_{ 2uz };
-      public:
-        custom_rules_config() noexcept  = default;
-        ~custom_rules_config() noexcept = default;
-    };
-    using config_nodes_type = cpp_utils::type_list< options_title_ui, crack_restore_config, window_config, custom_rules_config >;
-    static_assert( config_nodes_type::all_of< details_::is_valid_config_node > );
-    static_assert( config_nodes_type::unique::size == config_nodes_type::size );
-    config_nodes_type::apply< std::tuple > config_nodes{};
-    namespace details_
-    {
-        auto get_config_node_raw_name_by_tag( std::string_view str ) noexcept
-        {
-            str.remove_prefix( 1 );
-            str.remove_suffix( 1 );
-            return trim_whitespace( str );
-        }
-    }
-    auto load_config( const bool is_reload )
-    {
-        std::ifstream config_file{ config_file_name, std::ios::in };
-        if ( !config_file.good() ) [[unlikely]] {
-            return;
-        }
-        const details_::file_locker _{ config_file.native_handle() };
-        std::apply( []( auto&... config_node ) static
-        {
-            ( config_node.before_load(), ... );
-        }, config_nodes );
-        std::string line;
-        using stateful_config_nodes_type = config_nodes_type::filter< details_::is_stateful_config_node >;
-        using config_node_recorder_type
-          = stateful_config_nodes_type::transform< std::add_pointer >::add_front< std::monostate >::apply< std::variant >;
-        config_node_recorder_type current_config_node;
-        while ( std::getline( config_file, line ) ) {
-            auto line_view{ details_::trim_whitespace< char >( line ) };
-            if ( line_view.empty() ) [[unlikely]] {
-                continue;
-            }
-            if ( line_view.front() == '#' ) {
-                continue;
-            }
-            if ( line_view.front() == '[' && line_view.back() == ']' && line_view.size() > "[]"sv.size() ) [[likely]] {
-                current_config_node = std::monostate{};
-                const auto current_raw_name{ details_::get_config_node_raw_name_by_tag( line_view ) };
-                if ( current_raw_name.empty() ) [[unlikely]] {
-                    continue;
-                }
-                std::apply( [ & ]( auto&... config_node ) noexcept
-                {
-                    ( [ & ]< typename T >( T& current_node ) noexcept
-                    {
-                        if constexpr ( stateful_config_nodes_type::contains< T > ) {
-                            if ( T::raw_name.view() == current_raw_name ) {
-                                current_config_node = &current_node;
-                                return true;
-                            }
-                        }
-                        return false;
-                    }( config_node ) || ... );
-                }, config_nodes );
-                continue;
-            }
-            if ( is_reload ) {
-                current_config_node.visit( [ & ]< typename T >( const T node_ptr )
-                {
-                    if constexpr ( !std::is_same_v< T, std::monostate > ) {
-                        node_ptr->reload( line_view );
-                    }
-                } );
-            } else {
-                current_config_node.visit( [ & ]< typename T >( const T node_ptr )
-                {
-                    if constexpr ( !std::is_same_v< T, std::monostate > ) {
-                        node_ptr->load( line_view );
-                    }
-                } );
-            }
-        }
-        std::apply( []( auto&... config_node ) static
-        {
-            ( config_node.after_load(), ... );
-        }, config_nodes );
-    }
-    namespace details_
-    {
-        auto show_config_parsing_rules()
-        {
-            cpp_utils::console_ui ui{ con };
-            ui.reserve( 3 )
-              .add_back( make_title_text< "[ 配置 ]", 1 >.view() )
-              .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
-              .add_back(
-                "\n 配置以行作为单位解析.\n\n"
-                " 以 # 开头的行是注释, 不进行解析.\n\n"
-                " 各个配置项在配置文件中由不同标签区分,\n"
-                " 标签的格式为 [<标签名>],\n"
-                " <标签名> 与中括号间可以有若干空格.\n\n"
-                " 如果匹配不到配置项,\n"
-                " 则当前读取的标签到下一标签之间的内容都将被忽略.\n\n"
-                " 解析时会忽略每行前导和末尾的空白字符.\n"
-                " 如果当前行不是标签, 则该行将由上一个标签处理."sv )
-              .show();
-            return func_back;
-        }
-        auto sync_config()
-        {
-            cpp_utils::print_without_formatting(
-              std::constant_wrapper< cpp_utils::concat_const_string(
-                make_title_text< "[ 配置 ]", 2 >, " -> 同步配置.\n\n"_cs ) >::value.view() );
-            load_config( true );
-            constexpr auto header{
-              u8"# " INFO_FULL_NAME "\n# " INFO_VERSION " (" INFO_GIT_BRANCH " " INFO_GIT_COMMIT ")\n# UTF-8 编码\n" };
-            constexpr auto header_size{ std::char_traits< char8_t >::length( header ) * sizeof( char8_t ) };
-            std::ofstream config_file{ config_file_name, std::ios::out | std::ios::trunc };
-            if ( config_file.good() ) [[likely]] {
-                const details_::file_locker _{ config_file.native_handle() };
-                config_file.write( reinterpret_cast< const char* >( header ), header_size );
-                std::apply( [ & ]( auto&... config_node )
-                {
-                    ( config_node.sync( config_file ), ... );
-                }, config_nodes );
-                config_file.flush();
-            }
-            static constexpr auto message{ [] static consteval noexcept
-            {
-                constexpr auto msg_start{ "同步配置"_cs };
-                constexpr auto msg_end{ ".\n\n 请按任意键返回."_cs };
-                return std::array{
-                  std::constant_wrapper< cpp_utils::concat_const_string( " (!) "_cs, msg_start, "失败"_cs, msg_end ) >::value.view(),
-                  std::constant_wrapper< cpp_utils::concat_const_string( " (i) "_cs, msg_start, "成功"_cs, msg_end ) >::value.view() };
-            }() };
-            cpp_utils::print_without_formatting( message.data()[ static_cast< std::size_t >( config_file.good() ) ] );
-            con.press_any_key_to_continue();
-            return func_back;
-        }
-        auto open_config_file()
-        {
-            cpp_utils::print_without_formatting(
-              std::constant_wrapper< cpp_utils::concat_const_string(
-                make_title_text< "[ 配置 ]", 2 >, " -> 尝试打开配置文件.\n\n"_cs ) >::value.view() );
-            static constexpr auto cmd_init{
-              cpp_utils::concat_const_string( L"notepad.exe "_cs, cpp_utils::const_wstring{ config_file_name } ).data() };
-            bool success{ false };
-            if ( const auto attrib{ GetFileAttributesW( config_file_name ) };
-                 ( attrib != INVALID_FILE_ATTRIBUTES ) && !( attrib & FILE_ATTRIBUTE_DIRECTORY ) )
-            {
-                auto cmd{ cmd_init };
-                STARTUPINFOW startup_info{};
-                startup_info.cb = sizeof( startup_info );
-                PROCESS_INFORMATION proc_info [[indeterminate]];
-                if ( CreateProcessW( nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup_info, &proc_info ) )
-                  [[likely]]
-                {
-                    CloseHandle( proc_info.hProcess );
-                    CloseHandle( proc_info.hThread );
-                    success = true;
-                }
-            }
-            static constexpr auto message{ [] static consteval noexcept
-            {
-                constexpr auto msg_start{ "打开配置文件"_cs };
-                constexpr auto msg_end{ ".\n\n 请按任意键返回."_cs };
-                return std::array{
-                  std::constant_wrapper< cpp_utils::concat_const_string( " (!) "_cs, msg_start, "失败"_cs, msg_end ) >::value.view(),
-                  std::constant_wrapper< cpp_utils::concat_const_string( " (i) "_cs, msg_start, "成功"_cs, msg_end ) >::value.view() };
-            }() };
-            cpp_utils::print_without_formatting( message.data()[ static_cast< std::size_t >( success ) ] );
-            con.press_any_key_to_continue();
-            return func_back;
-        }
-    }
-    auto config_ui()
-    {
-        std::apply( []( auto&... nodes ) static
-        {
-            cpp_utils::console_ui ui{ con };
-            ui.reserve( 5 + ( decltype( nodes.ui_count() )::value + ... ) )
-              .add_back( make_title_text< "[ 配置 ]", 1 >.view() )
-              .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
-              .add_back( " > 查看解析规则 "sv, details_::show_config_parsing_rules )
-              .add_back( " > 同步配置 "sv, details_::sync_config )
-              .add_back( " > 打开配置文件 "sv, details_::open_config_file );
-            ( nodes.init_ui( ui ), ... );
-            ui.show();
-        }, config_nodes );
-        return func_back;
-    }
     namespace details_
     {
         template < cpp_utils::const_string ComponentName, cpp_utils::const_string Content >
@@ -1241,14 +449,7 @@ namespace scltk
               std::to_array< char >( {
 #embed "../LICENSE.txt"
               } ) };
-            constexpr cpp_utils::const_string libtre_license{
-              cpp_utils::not_null_terminated_string,
-              std::to_array< char >( {
-#embed "../THIRD-PARTY-LICENSES/libtre.txt"
-              } ) };
-            using licenses = cpp_utils::type_list<
-              license_info< INFO_FULL_NAME " (" INFO_SHORT_NAME ")"_cs, scltk_license >,
-              license_info< "TRE (libtre)"_cs, libtre_license > >;
+            using licenses = cpp_utils::type_list< license_info< INFO_FULL_NAME " (" INFO_SHORT_NAME ")"_cs, scltk_license > >;
             static constexpr auto file_content{ cpp_utils::invoke_to_array< [] static constexpr
             {
                 return []< std::size_t... Is >( const std::index_sequence< Is... > ) static constexpr
@@ -1883,137 +1084,7 @@ namespace scltk
               ... );
         }
     };
-    struct custom_rule_executor_backend final
-    {
-      private:
-        static auto get_proc_path_( const DWORD pid ) -> std::optional< details_::win32_file_path_buffer_t >
-        {
-            const auto proc_handle{ proc_snapshot.open_process( pid, PROCESS_QUERY_LIMITED_INFORMATION ) };
-            if ( proc_handle == nullptr ) [[unlikely]] {
-                return std::nullopt;
-            }
-            const auto buffer{ details_::get_proc_path( proc_handle ) };
-            if ( !buffer.has_value() ) [[unlikely]] {
-                return std::nullopt;
-            }
-            return buffer.value().first;
-        }
-        static auto is_target_proc_path_( const details_::win32_file_path_buffer_t& proc_path )
-        {
-            if ( custom_rules.proc_paths.empty() ) {
-                return false;
-            }
-            for ( const auto& rx : custom_rules.proc_paths ) {
-                if ( rx.match( proc_path.data() ) ) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        static auto is_target_proc_sign_( const details_::win32_file_path_buffer_t& proc_path )
-        {
-            if ( custom_rules.proc_signs.empty() ) {
-                return false;
-            }
-            const auto _{ details_::get_sign_name( proc_path ) };
-            if ( !_.has_value() ) [[unlikely]] {
-                return false;
-            }
-            const auto& proc_sign{ _.value() };
-            for ( const auto& rx : custom_rules.proc_signs ) {
-                if ( rx.match( proc_sign.c_str() ) ) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        static auto is_target_proc_vinfo_( const details_::win32_file_path_buffer_t& proc_path )
-        {
-            if ( custom_rules.proc_vinfos.empty() ) {
-                return false;
-            }
-            const auto proc_vinfo_items{ details_::get_version_info( proc_path ) };
-            for ( const auto& proc_vinfo_item : proc_vinfo_items ) {
-                for ( const auto& rx : custom_rules.proc_vinfos ) {
-                    if ( rx.match( proc_vinfo_item.c_str() ) ) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-      public:
-        static constexpr auto invoke_fn_is_target_proc{ true };
-        static auto is_target_proc( const PROCESSENTRY32W& proc_entry )
-        {
-            for ( const auto& rx : custom_rules.proc_names ) {
-                if ( rx.match( proc_entry.szExeFile ) ) {
-                    return true;
-                }
-            }
-            if ( custom_rules.proc_paths.empty() && custom_rules.proc_signs.empty() && custom_rules.proc_vinfos.empty() ) {
-                return false;
-            }
-            const auto _{ get_proc_path_( proc_entry.th32ProcessID ) };
-            if ( !_.has_value() ) [[unlikely]] {
-                return false;
-            }
-            const auto& proc_path{ _.value() };
-            return is_target_proc_path_( proc_path ) || is_target_proc_sign_( proc_path ) || is_target_proc_vinfo_( proc_path );
-        }
-        static constexpr auto invoke_fn_get_estimated_proc_handles_numbers{ true };
-        static auto get_estimated_proc_handles_numbers() noexcept
-        {
-            const auto proc_rules_count{
-              custom_rules.proc_names.size() + custom_rules.proc_paths.size() + custom_rules.proc_signs.size()
-              + custom_rules.proc_vinfos.size() };
-            return static_cast< std::size_t >( proc_rules_count * 1.5 );
-        }
-        static constexpr auto invoke_fn_enable_and_start_servs{ true };
-        static auto enable_and_start_servs() noexcept
-        {
-            for ( const auto& serv_name : custom_rules.serv_names ) {
-                ( void ) serv_manager.set_start_type_by_name( serv_name, cpp_utils::service_flag::auto_start );
-                ( void ) serv_manager.start_by_name( serv_name );
-            }
-        }
-        static constexpr auto invoke_fn_disable_and_stop_servs{ true };
-        static auto disable_and_stop_servs() noexcept
-        {
-            for ( const auto& serv_name : custom_rules.serv_names ) {
-                ( void ) serv_manager.set_start_type_by_name( serv_name, cpp_utils::service_flag::disabled_start );
-                ( void ) serv_manager.stop_by_name( serv_name );
-            }
-        }
-        static auto execute_helpers_( const runtime_rule_node::string_item_type& helpers ) noexcept
-        {
-            cpp_utils::print_without_formatting( " -> 执行自定义辅助程序.\n"sv );
-            for ( const auto& helper : helpers ) {
-                std::wstring cmd{ helper };
-                STARTUPINFOW startup_info{};
-                startup_info.cb = sizeof( startup_info );
-                PROCESS_INFORMATION proc_info [[indeterminate]];
-                if ( CreateProcessW( nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup_info, &proc_info ) )
-                  [[likely]]
-                {
-                    WaitForSingleObject( proc_info.hProcess, INFINITE );
-                    CloseHandle( proc_info.hProcess );
-                    CloseHandle( proc_info.hThread );
-                }
-            }
-        }
-        static constexpr auto invoke_fn_crack_helper{ true };
-        static auto crack_helper() noexcept
-        {
-            execute_helpers_( custom_rules.crack_helpers );
-        }
-        static constexpr auto invoke_fn_restore_helper{ true };
-        static auto restore_helper() noexcept
-        {
-            execute_helpers_( custom_rules.restore_helpers );
-        }
-    };
-    using all_rules = rule_executor< builtin_rules::apply< builtin_rules_executor_backend >, custom_rule_executor_backend >;
+    using all_rules = rule_executor< builtin_rules::apply< builtin_rules_executor_backend > >;
     auto make_executor_mode_ui_text() noexcept
     {
         switch ( details_::current_rule_executor_mode ) {
@@ -2036,23 +1107,15 @@ namespace scltk
     }
     namespace details_
     {
+        constexpr auto forced_show_enabled{ false };
         auto forced_show( const std::atomic_flag* stop_token ) noexcept
         {
-            con.forced_show_until( 50ms, [ stop_token ] noexcept
-            {
-                constexpr const auto& enabled{ std::get< window_config >( config_nodes ).at< "forced_show" >() };
-                if ( enabled.test( std::memory_order_acquire ) == true ) {
+            if constexpr ( forced_show_enabled ) {
+                con.forced_show_until( 50ms, [ stop_token ] noexcept
+                {
                     return stop_token->test( std::memory_order_acquire );
-                }
-                con.cancel_forced_show();
-                while ( enabled.test( std::memory_order_acquire ) == false ) {
-                    if ( stop_token->test( std::memory_order_acquire ) == true ) {
-                        return true;
-                    }
-                    std::this_thread::sleep_for( 50ms );
-                }
-                return false;
-            } );
+                } );
+            }
         }
     }
     [[nodiscard]] auto create_background_threads()
@@ -2084,41 +1147,18 @@ namespace scltk
         };
         return background_thread_manager{};
     }
-    namespace details_
-    {
-        auto crack_at_startup() noexcept
-        {
-            if ( std::get< crack_restore_config >( config_nodes ).at< "crack_at_startup" >() ) {
-                con.clear();
-                all_rules::crack();
-                cpp_utils::print_without_formatting(
-                  "\n"
-                  " (i) 请按任意键进入主页."sv );
-                con.press_any_key_to_continue();
-            }
-        }
-    }
-    auto execute_extra_startup_tasks() noexcept
-    {
-        constexpr std::array tasks{ details_::crack_at_startup };
-        for ( const auto& task : tasks ) {
-            task();
-        }
-    }
     auto show_homepage_ui()
     {
         cpp_utils::console_ui ui{ scltk::con };
-        ui.reserve( 8 + scltk::builtin_rules::size )
+        ui.reserve( 6 + scltk::builtin_rules::size )
           .add_back( scltk::make_title_text< "[ 主页 ]", 1 >.view() )
           .add_back( " < 退出 "sv, scltk::quit, cpp_utils::console_text::foreground_red | cpp_utils::console_text::foreground_intensity )
           .add_back( " > 关于 "sv, scltk::info )
-          .add_back( " > 配置 "sv, scltk::config_ui )
           .add_back( " > 工具箱\n"sv, scltk::toolkit )
           .add_back(
             scltk::make_executor_mode_ui_text(), scltk::flip_executor_mode,
             cpp_utils::console_text::foreground_red | cpp_utils::console_text::foreground_green )
-          .add_back( " > * 全部执行 * "sv, scltk::all_rules::entry )
-          .add_back( " > * 自定义 * "sv, scltk::rule_executor< scltk::custom_rule_executor_backend >::entry );
+          .add_back( " > * 全部执行 * "sv, scltk::all_rules::entry );
         [ & ]< typename... Nodes >( const cpp_utils::type_list< Nodes... > )
         {
             ( ui.add_back(
@@ -2143,9 +1183,7 @@ auto main() -> int
       .enable_window_minimize_ctrl( false );
     cpp_utils::print_without_formatting( " -> 准备就绪."sv );
     scltk::enable_privileges();
-    scltk::load_config( false );
     const auto _{ scltk::create_background_threads() };
-    scltk::execute_extra_startup_tasks();
     scltk::show_homepage_ui();
     cpp_utils::print_without_formatting( " -> 清理资源."sv );
     return EXIT_SUCCESS;
