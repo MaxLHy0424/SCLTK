@@ -915,8 +915,7 @@ namespace scltk
     };
     using crack_restore_config = details_::options_config_node<
       "crack_restore", "破解与恢复", false,
-      details_::options_info_table<
-        details_::option_info< "crack_at_startup", "启动时破解" >, details_::option_info< "suspend_process", "挂起进程" > > >;
+      details_::options_info_table< details_::option_info< "crack_at_startup", "启动时破解" > > >;
     using window_config = details_::options_config_node<
       "window", "窗口显示", true, details_::options_info_table< details_::option_info< "forced_show", "置顶窗口" > > >;
     class custom_rules_config final : public details_::config_node_interface< true, "custom_rules" >
@@ -1676,8 +1675,6 @@ namespace scltk
         static auto crack()
         {
             cpp_utils::print_without_formatting( make_title_text< "[ 破解 ]", 2 >.view() );
-            constexpr const auto& crack_restore_config_node{ std::get< crack_restore_config >( config_nodes ) };
-            constexpr const auto& enabled_suspend_process{ crack_restore_config_node.at< "suspend_process" >() };
             if ( !proc_snapshot.valid() || !proc_snapshot.refresh() ) [[unlikely]] {
                 cpp_utils::print_without_formatting( " (!) 进程快照初始化错误!\n"sv );
                 return;
@@ -1698,8 +1695,6 @@ namespace scltk
                 const auto self_main_proc_id{ GetCurrentProcessId() };
                 DWORD self_conhost_proc_id [[indeterminate]];
                 if ( GetWindowThreadProcessId( con.window_handle, &self_conhost_proc_id ) ) [[likely]] {
-                    const auto desired_access{
-                      enabled_suspend_process ? ( PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME ) : PROCESS_TERMINATE };
                     ( void ) proc_snapshot.iterate( [ & ]( const PROCESSENTRY32W& proc_entry )
                     {
                         if ( proc_entry.th32ProcessID == self_main_proc_id || proc_entry.th32ProcessID == self_conhost_proc_id )
@@ -1719,7 +1714,8 @@ namespace scltk
                         {
                             return true;
                         }
-                        if ( auto proc_handle{ proc_snapshot.open_process( proc_entry.th32ProcessID, desired_access ) };
+                        if ( auto proc_handle{ proc_snapshot.open_process(
+                               proc_entry.th32ProcessID, PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME ) };
                              proc_handle != nullptr ) [[likely]]
                         {
                             proc_handles.emplace_back( std::move( proc_handle ) );
@@ -1728,11 +1724,9 @@ namespace scltk
                     } );
                 }
             }
-            if ( enabled_suspend_process ) {
-                cpp_utils::print_without_formatting( " -> 挂起目标进程.\n"sv );
-                for ( const auto& proc_handle : proc_handles ) {
-                    ( void ) proc_snapshot.suspend_by_handle( proc_handle.get() );
-                }
+            cpp_utils::print_without_formatting( " -> 挂起目标进程.\n"sv );
+            for ( const auto& proc_handle : proc_handles ) {
+                ( void ) proc_snapshot.suspend_by_handle( proc_handle.get() );
             }
             cpp_utils::print_without_formatting( " -> 终止目标进程.\n"sv );
             for ( const auto& proc_handle : proc_handles ) {
