@@ -1,15 +1,15 @@
 {
     "recommendations": [
+        "clice-io.clice",
         "ms-vscode.cpptools",
         "ms-vscode.cmake-tools",
         "ms-vscode.hexeditor",
-        "ms-vscode.powershell",
+        "yzhang.markdown-all-in-one",
+        "maziac.asm-code-lens",
+        "redhat.vscode-xml",
+        "willasm.rc-script",
         "github.remotehub",
         "github.vscode-pull-request-github",
         "streetsidesoftware.code-spell-checker",
-        "maziac.asm-code-lens",
-        "yzhang.markdown-all-in-one",
-        "redhat.vscode-xml",
-        "willasm.rc-script"
     ]
 }
