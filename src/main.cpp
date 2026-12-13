@@ -21,7 +21,7 @@
 #include <inplace_vector>
 #include <random>
 #include <ranges>
-#include "../meta/info.h"
+#include "meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;
 using namespace cpp_utils::const_string_literals;

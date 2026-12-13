@@ -20,12 +20,12 @@ endif()
 # The manifest is compiled as UTF-8 and stamped into the PE32+ resource section.
 set(CMAKE_RC_FLAGS "${CMAKE_RC_FLAGS} -c 65001 -F pe-x86-64")
 
-# meta/info.h embeds the version metadata and the current git state, so it is
+# src/meta/info.h embeds the version metadata and the current git state, so it is
 # regenerated on every configure and the configure is re-run when those inputs change.
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/GenerateInfoHeader.cmake")
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_LIST_DIR}/meta/info.json"
+    "${CMAKE_CURRENT_LIST_DIR}/src/meta/info.json"
     "${CMAKE_CURRENT_LIST_DIR}/cmake/GenerateInfoHeader.cmake")
 foreach(git_state IN ITEMS .git/HEAD .git/index .git/packed-refs)
     if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/${git_state}")
@@ -38,7 +38,7 @@ add_executable(SCLTK
     src/main.cpp
     src/clear_winhttp_proxy.cpp
     src/clear_wininet_proxy.cpp)
-target_sources(SCLTK PRIVATE $<$<CONFIG:Release>:meta/manifest.rc>)
+target_sources(SCLTK PRIVATE $<$<CONFIG:Release>:src/meta/manifest.rc>)
 
 target_include_directories(SCLTK PRIVATE include)
 target_compile_definitions(SCLTK PRIVATE CPP_UTILS_WINDOWS_IMPL_NT0600_FIX)

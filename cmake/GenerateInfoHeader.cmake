@@ -1,8 +1,8 @@
-# Generates meta/info.h from meta/info.json and the current git state.
+# Generates src/meta/info.h from src/meta/info.json and the current git state.
 # This file is included by CMakeLists.txt, so it runs on every CMake configure.
 
 set(scltk_root "${CMAKE_CURRENT_SOURCE_DIR}")
-set(info_json "${scltk_root}/meta/info.json")
+set(info_json "${scltk_root}/src/meta/info.json")
 file(READ "${info_json}" info_json_content)
 
 string(JSON info_full_name GET "${info_json_content}" full_name)
@@ -64,7 +64,7 @@ set(info_content "#pragma once
 #define INFO_GIT_COMMIT \"${git_commit}\"
 ")
 
-set(info_header "${scltk_root}/meta/info.h")
+set(info_header "${scltk_root}/src/meta/info.h")
 set(info_header_temp "${CMAKE_CURRENT_BINARY_DIR}/info.h.tmp")
 file(WRITE "${info_header_temp}" "${info_content}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${info_header_temp}" "${info_header}")
