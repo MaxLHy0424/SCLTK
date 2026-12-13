@@ -369,11 +369,7 @@ namespace cpp_utils
         }
         auto& set_text( const std::size_t index, text_type text )
         {
-            if constexpr ( is_debugging_build ) {
-                lines_.at( index ).text = std::move( text );
-            } else {
-                lines_.data()[ index ].text = std::move( text );
-            }
+            lines_.data()[ index ].text = std::move( text );
             return *this;
         }
         auto& show()
