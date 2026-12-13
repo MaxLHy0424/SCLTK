@@ -9,6 +9,7 @@
         {
             "name": "base",
             "hidden": true,
+            "description": "所有预设共用的基础配置：Ninja 生成器 + MSYS2 UCRT64 工具链",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
@@ -21,27 +22,81 @@
             "name": "debug",
             "inherits": "base",
             "displayName": "Debug (Ninja)",
+            "description": "调试构建：含完整调试信息，产物为 build/debug/__debug__.exe",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "SCLTK_ENABLE_CCACHE": "OFF"
             }
         },
         {
             "name": "release",
             "inherits": "base",
             "displayName": "Release (Ninja)",
+            "description": "发布构建：全程序 LTO + UPX 压缩，产物为 build/release/SCLTK.exe",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release"
+                "CMAKE_BUILD_TYPE": "Release",
+                "SCLTK_ENABLE_CCACHE": "OFF"
+            }
+        },
+        {
+            "name": "debug-ccache",
+            "inherits": "debug",
+            "displayName": "Debug (Ninja + ccache)",
+            "description": "调试构建并启用 ccache 编译缓存（独立构建目录 build/debug-ccache）",
+            "binaryDir": "${sourceDir}/build/debug-ccache",
+            "cacheVariables": {
+                "SCLTK_ENABLE_CCACHE": "ON"
+            }
+        },
+        {
+            "name": "release-ccache",
+            "inherits": "release",
+            "displayName": "Release (Ninja + ccache)",
+            "description": "发布构建并启用 ccache 编译缓存（独立构建目录 build/release-ccache）",
+            "binaryDir": "${sourceDir}/build/release-ccache",
+            "cacheVariables": {
+                "SCLTK_ENABLE_CCACHE": "ON"
             }
         }
     ],
     "buildPresets": [
         {
             "name": "debug",
-            "configurePreset": "debug"
+            "configurePreset": "debug",
+            "description": "构建 Debug 版本（同时刷新仓库根目录的 compile_commands.json）"
         },
         {
             "name": "release",
-            "configurePreset": "release"
+            "configurePreset": "release",
+            "description": "构建 Release 版本（同时刷新仓库根目录的 compile_commands.json）"
+        },
+        {
+            "name": "debug-ccache",
+            "configurePreset": "debug-ccache",
+            "description": "使用 ccache 构建 Debug 版本"
+        },
+        {
+            "name": "release-ccache",
+            "configurePreset": "release-ccache",
+            "description": "使用 ccache 构建 Release 版本"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "debug",
+            "description": "一步完成：配置并构建 Debug 版本",
+            "steps": [
+                { "type": "configure", "name": "debug" },
+                { "type": "build", "name": "debug" }
+            ]
+        },
+        {
+            "name": "release",
+            "description": "一步完成：配置并构建 Release 版本",
+            "steps": [
+                { "type": "configure", "name": "release" },
+                { "type": "build", "name": "release" }
+            ]
         }
     ]
 }

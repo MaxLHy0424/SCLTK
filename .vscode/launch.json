@@ -1,4 +1,5 @@
 {
+    // 调试配置：使用 Debug 预设的产物 build/debug/__debug__.exe。
     "version": "0.2.0",
     "configurations": [
         {
@@ -13,7 +14,8 @@
             "externalConsole": true,
             "internalConsoleOptions": "openOnSessionStart",
             "MIMode": "gdb",
-            "preLaunchTask": "Build SCLTK Debug Version",
+            // 启动前自动执行 Debug 配置 + 构建任务。
+            "preLaunchTask": "构建 SCLTK (Debug)",
             "setupCommands": [
                 {
                     "text": "-enable-pretty-printing",

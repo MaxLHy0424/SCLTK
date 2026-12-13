@@ -1,8 +1,47 @@
 {
+    // VS Code 任务定义（支持注释的 JSONC）。
+    // 所有任务都使用仓库中的 CMake 预设，因此首次使用前请先运行一次
+    // “初始化工作区”（init-workspace.ps1）以安装并配置工具链。
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Configure SCLTK Debug",
+            // 一键初始化：安装工具链 → 配置 → 生成 compile_commands.json →（可选）编译
+            "label": "初始化工作区",
+            "type": "shell",
+            "command": "pwsh",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/init-workspace.ps1",
+                "-NoBuild"
+            ],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": true,
+                "panel": "dedicated"
+            }
+        },
+        {
+            // 安装 / 更新 MSYS2 工具链软件包（可反复执行）
+            "label": "更新工具链",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "-P",
+                "${workspaceFolder}/cmake/InstallToolchain.cmake"
+            ],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": true,
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "配置 SCLTK (Debug)",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -17,7 +56,7 @@
             }
         },
         {
-            "label": "Build SCLTK Debug Version",
+            "label": "构建 SCLTK (Debug)",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -26,10 +65,44 @@
                 "debug"
             ],
             "group": {
-                "kind": "test",
+                "kind": "build",
                 "isDefault": true
             },
-            "dependsOn": "Configure SCLTK Debug",
+            "dependsOn": "配置 SCLTK (Debug)",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": true,
+                "panel": "shared"
+            },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "配置 SCLTK (Release)",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "release"
+            ],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "构建 SCLTK (Release)",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "release"
+            ],
+            "group": "build",
+            "dependsOn": "配置 SCLTK (Release)",
             "presentation": {
                 "echo": true,
                 "reveal": "always",

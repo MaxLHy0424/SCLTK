@@ -94,20 +94,44 @@ SCLTK 的发行版文件名为 `SCLTK.exe`，支持的 Windows 如下：
 
 # 🛠️ 二次开发
 
-首先，请确保您已经安装了 [msys2](https://www.msys2.org)，并在 [msys2](https://www.msys2.org) 已安装软件包 `cmake`、`ninja` 和 `git`，[msys2](https://www.msys2.org) 的 `ucrt64`、`msys` 环境应当添加到环境变量中。
+## 一键初始化（推荐）
 
-然后，使用 git 克隆本仓库到本地。
+使用 git 克隆本仓库后，请先按 [msys2 官方文档](https://www.msys2.org) 安装 msys2（默认目录 `C:\msys64`），然后在仓库根目录打开终端（PowerShell 7 或 Windows PowerShell 5.1 均可），执行：
 
-接下来，在仓库本地目录下打开终端（不是 [msys2](https://www.msys2.org) 的），执行：
+```pwsh
+pwsh -ExecutionPolicy Bypass -File .\init-workspace.ps1
+```
+
+脚本会自动完成：
+
+1. 探测本机已安装的 [msys2](https://www.msys2.org)（需预先安装，见下方说明）；
+2. 将 msys2 的 `ucrt64\bin`、`usr\bin` 加入当前会话与用户 `PATH`；
+3. 通过 `pacman` 安装 / 更新全部构建依赖（清单维护于 `cmake\toolchain-packages.txt`）；
+4. 使用 CMake 预设配置构建目录；
+5. 生成并同步 `compile_commands.json` 到仓库根目录；
+6. 询问是否立即编译（可用参数跳过）。
+
+脚本可以反复运行，用于修复环境或更新工具链，常用参数如下：
+
+| 参数                                                     | 说明                                             |
+| -------------------------------------------------------- | ------------------------------------------------ |
+| `-Preset <debug\|release\|debug-ccache\|release-ccache>` | 选择构建预设，默认 `debug`                       |
+| `-Build` / `-NoBuild`                                    | 强制编译 / 跳过编译，不再询问                    |
+| `-SkipToolchain`                                         | 跳过 `pacman` 安装步骤（仅配置与生成编译数据库） |
+| `-Msys2Root <目录>`                                      | 指定 msys2 的安装位置（非默认目录时必须提供）    |
+| `-NoPersistPath`                                         | 不写入用户 `PATH`，仅影响当前会话                |
+| `-NonInteractive`                                        | 全程不询问（未指定 `-Build` 时不编译）           |
+
+> [!NOTE]
+> 即便您已经安装了 SCLTK 所需的工具链和依赖库，也建议定期运行本脚本，因为 SCLTK 的开发总是使用最新的工具链和依赖库。
+
+## 手动构建
+
+只需安装 / 更新工具链时：
 
 ```pwsh
 cmake -P .\cmake\InstallToolchain.cmake
 ```
-
-脚本将会自动安装工具链和依赖库。
-
-> [!NOTE]
-> 即便您已经安装了 SCLTK 所需的工具链和依赖库，也务必使用上面的命令，因为 SCLTK 的开发总是使用最新的工具链和依赖库。
 
 构建可使用：
 
@@ -121,10 +145,21 @@ cmake --preset release
 cmake --build --preset release
 ```
 
+也可以一步完成配置与构建：
+
+```pwsh
+cmake --workflow --preset debug
+```
+
 构建产物位于 `build\debug\__debug__.exe` 与 `build\release\SCLTK.exe`。
 
+> [!TIP]
+> 频繁增量编译时，可改用 `debug-ccache` / `release-ccache` 预设启用 `ccache` 编译缓存。
+> 编译缓存默认关闭，以保证 `compile_commands.json` 中的命令与真实编译器一致。
+> 若环境中已安装 `gdb`，也可在 VS Code 中直接使用 “Debug SCLTK” 调试配置。
+
 > [!NOTE]
-> 构建默认导出 `compile_commands.json`（位于 `build\<preset>\` 下），可供 clangd 及其他语言工具链使用。
+> 构建时会自动导出 `compile_commands.json`（位于 `build\<preset>\` 下），并同步一份到仓库根目录，可供 clangd / clice 及其他语言工具链使用。
 
 > [!WARNING]
 > 本仓库下所有源代码文件均以 UTF-8 编码保存，如果使用其他文本编码保存源代码文件，可能导致非 ASCII 字符变成乱码。
