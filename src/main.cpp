@@ -1183,7 +1183,10 @@ auto main() -> int
       .enable_window_minimize_ctrl( false );
     cpp_utils::print_without_formatting( " -> 准备就绪."sv );
     scltk::enable_privileges();
+    // 暂时禁用
+#if false
     const auto _{ scltk::create_background_threads() };
+#endif
     scltk::show_homepage_ui();
     cpp_utils::print_without_formatting( " -> 清理资源."sv );
     return EXIT_SUCCESS;
