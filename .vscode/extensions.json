@@ -1,8 +1,8 @@
 {
     "recommendations": [
         "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
         "ms-vscode.hexeditor",
-        "ms-vscode.makefile-tools",
         "ms-vscode.powershell",
         "github.remotehub",
         "github.vscode-pull-request-github",

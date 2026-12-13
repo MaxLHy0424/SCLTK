@@ -94,14 +94,14 @@ SCLTK 的发行版文件名为 `SCLTK.exe`，支持的 Windows 如下：
 
 # 🛠️ 二次开发
 
-首先，请确保您已经安装了 [msys2](https://www.msys2.org)，并在 [msys2](https://www.msys2.org) 已安装软件包 `make` 和 `git`，[msys2](https://www.msys2.org) 的 `ucrt64`、`msys` 环境应当添加到环境变量中。
+首先，请确保您已经安装了 [msys2](https://www.msys2.org)，并在 [msys2](https://www.msys2.org) 已安装软件包 `cmake`、`ninja` 和 `git`，[msys2](https://www.msys2.org) 的 `ucrt64`、`msys` 环境应当添加到环境变量中。
 
 然后，使用 git 克隆本仓库到本地。
 
 接下来，在仓库本地目录下打开终端（不是 [msys2](https://www.msys2.org) 的），执行：
 
 ```pwsh
-.\make.ps1 -target toolchain
+cmake -P .\cmake\InstallToolchain.cmake
 ```
 
 脚本将会自动安装工具链和依赖库。
@@ -112,25 +112,19 @@ SCLTK 的发行版文件名为 `SCLTK.exe`，支持的 Windows 如下：
 构建可使用：
 
 ```pwsh
-.\make.ps1 -target build
+cmake --preset debug
+cmake --build --preset debug
 ```
 
 ```pwsh
-.\make.ps1 -target debug
+cmake --preset release
+cmake --build --preset release
 ```
 
-```pwsh
-.\make.ps1 -target release
-```
+构建产物位于 `build\debug\__debug__.exe` 与 `build\release\SCLTK.exe`。
 
-更新工具链，可使用：
-
-```pwsh
-.\make.ps1 -target toolchain
-```
-
-> [!WARNING]
-> 请勿绕过 `make.ps1` 执行构建。
+> [!NOTE]
+> 构建默认导出 `compile_commands.json`（位于 `build\<preset>\` 下），可供 clangd 及其他语言工具链使用。
 
 > [!WARNING]
 > 本仓库下所有源代码文件均以 UTF-8 编码保存，如果使用其他文本编码保存源代码文件，可能导致非 ASCII 字符变成乱码。

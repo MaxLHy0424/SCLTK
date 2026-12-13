@@ -2,16 +2,34 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Configure SCLTK Debug",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "debug"
+            ],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            }
+        },
+        {
             "label": "Build SCLTK Debug Version",
             "type": "shell",
-            "command": ".\\make.ps1",
+            "command": "cmake",
             "args": [
+                "--build",
+                "--preset",
                 "debug"
             ],
             "group": {
                 "kind": "test",
                 "isDefault": true
             },
+            "dependsOn": "Configure SCLTK Debug",
             "presentation": {
                 "echo": true,
                 "reveal": "always",
