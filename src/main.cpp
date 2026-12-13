@@ -12,6 +12,7 @@
 #define TRE_MULTIBYTE
 #include <cfgmgr32.h>
 #include <cpp_utils/const_string.hpp>
+#include <cpp_utils/meta.hpp>
 #include <cpp_utils/windows_console.hpp>
 #include <setupapi.h>
 #include <tre/tre.h>
@@ -22,6 +23,7 @@
 #include <fstream>
 #include <inplace_vector>
 #include <random>
+#include <ranges>
 #include "../meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;

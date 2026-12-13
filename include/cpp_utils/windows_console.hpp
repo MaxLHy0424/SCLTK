@@ -1,6 +1,13 @@
 #pragma once
+#include <chrono>
+#include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
 #include "compiler.hpp"
 #include "print.hpp"
 #include "windows_impl.hpp"
@@ -13,45 +20,6 @@ namespace cpp_utils
         HWND window_handle{ GetConsoleWindow() };
         HANDLE std_input_handle{ GetStdHandle( STD_INPUT_HANDLE ) };
         HANDLE std_output_handle{ GetStdHandle( STD_OUTPUT_HANDLE ) };
-        HANDLE std_error_handle{ GetStdHandle( STD_ERROR_HANDLE ) };
-        [[nodiscard]] auto get_state() const noexcept -> std::optional< UINT >
-        {
-            WINDOWPLACEMENT wp{};
-            wp.length = sizeof( WINDOWPLACEMENT );
-            if ( !GetWindowPlacement( window_handle, &wp ) ) [[unlikely]] {
-                return std::nullopt;
-            }
-            return wp.showCmd;
-        }
-        auto&& set_state( this auto&& self, const UINT state ) noexcept
-        {
-            ShowWindow( self.window_handle, state );
-            return std::forward< decltype( self ) >( self );
-        }
-        auto&& forced_show( this auto&& self ) noexcept
-        {
-            const auto thread_id{ GetCurrentThreadId() };
-            const auto window_thread_proc_id{ GetWindowThreadProcessId( self.window_handle, nullptr ) };
-            AttachThreadInput( thread_id, window_thread_proc_id, TRUE );
-            SetWindowPos( self.window_handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE );
-            SetForegroundWindow( self.window_handle );
-            AttachThreadInput( thread_id, window_thread_proc_id, FALSE );
-            return std::forward< decltype( self ) >( self );
-        }
-        template < typename ChronoRep, typename ChronoPeriod >
-        [[noreturn]] auto
-          forced_show_forever( this auto&& self, const std::chrono::duration< ChronoRep, ChronoPeriod > sleep_duration ) noexcept
-        {
-            const auto thread_id{ GetCurrentThreadId() };
-            const auto window_thread_proc_id{ GetWindowThreadProcessId( self.window_handle, nullptr ) };
-            for ( ;; ) {
-                AttachThreadInput( thread_id, window_thread_proc_id, TRUE );
-                SetWindowPos( self.window_handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE );
-                SetForegroundWindow( self.window_handle );
-                AttachThreadInput( thread_id, window_thread_proc_id, FALSE );
-                std::this_thread::sleep_for( sleep_duration );
-            }
-        }
         template < typename ChronoRep, typename ChronoPeriod, std::invocable F >
         auto&& forced_show_until(
           this auto&& self, const std::chrono::duration< ChronoRep, ChronoPeriod > sleep_duration, F&& condition_checker ) noexcept
@@ -70,15 +38,6 @@ namespace cpp_utils
         auto&& cancel_forced_show( this auto&& self ) noexcept
         {
             SetWindowPos( self.window_handle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE );
-            return std::forward< decltype( self ) >( self );
-        }
-        auto&& enable_context_menu( this auto&& self, const bool is_enable ) noexcept
-        {
-            SetWindowLongPtrW(
-              self.window_handle, GWL_STYLE,
-              is_enable
-                ? GetWindowLongPtrW( self.window_handle, GWL_STYLE ) | WS_SYSMENU
-                : GetWindowLongPtrW( self.window_handle, GWL_STYLE ) & ~WS_SYSMENU );
             return std::forward< decltype( self ) >( self );
         }
         auto&& enable_window_minimize_ctrl( this auto&& self, const bool is_enable ) noexcept
@@ -126,14 +85,6 @@ namespace cpp_utils
             SetConsoleCursorPosition( self.std_output_handle, top_left );
             return std::forward< decltype( self ) >( self );
         }
-        [[nodiscard]] auto get_size() const noexcept -> std::optional< COORD >
-        {
-            CONSOLE_SCREEN_BUFFER_INFO info{};
-            if ( !GetConsoleScreenBufferInfo( std_output_handle, &info ) ) [[unlikely]] {
-                return std::nullopt;
-            }
-            return info.dwSize;
-        }
         auto&& fix_size( this auto&& self, const bool is_enable ) noexcept
         {
             SetWindowLongPtrW(
@@ -154,11 +105,6 @@ namespace cpp_utils
             self.clear();
             return std::forward< decltype( self ) >( self );
         }
-        auto&& set_title( this auto&& self, const char* const title ) noexcept
-        {
-            SetConsoleTitleA( title );
-            return std::forward< decltype( self ) >( self );
-        }
         auto&& set_title( this auto&& self, const wchar_t* const title ) noexcept
         {
             SetConsoleTitleW( title );
@@ -170,11 +116,6 @@ namespace cpp_utils
             SetConsoleCP( charset_id );
             return std::forward< decltype( self ) >( self );
         }
-        auto&& set_translucency( this auto&& self, const BYTE value ) noexcept
-        {
-            SetLayeredWindowAttributes( self.window_handle, RGB( 0, 0, 0 ), value, LWA_ALPHA );
-            return std::forward< decltype( self ) >( self );
-        }
         auto&& show_cursor( this auto&& self, const bool is_shown ) noexcept
         {
             CONSOLE_CURSOR_INFO cursor_data [[indeterminate]];
@@ -183,16 +124,6 @@ namespace cpp_utils
             }
             cursor_data.bVisible = static_cast< WINBOOL >( is_shown );
             SetConsoleCursorInfo( self.std_output_handle, &cursor_data );
-            return std::forward< decltype( self ) >( self );
-        }
-        auto&& enable_virtual_terminal_processing( this auto&& self, const bool is_enable ) noexcept
-        {
-            DWORD mode [[indeterminate]];
-            if ( !GetConsoleMode( self.std_output_handle, &mode ) ) [[unlikely]] {
-                return std::forward< decltype( self ) >( self );
-            }
-            is_enable ? mode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING : mode &= ~ENABLE_VIRTUAL_TERMINAL_PROCESSING;
-            SetConsoleMode( self.std_output_handle, mode );
             return std::forward< decltype( self ) >( self );
         }
         auto&& lock_text( this auto&& self, const bool is_locked ) noexcept
@@ -254,19 +185,11 @@ namespace cpp_utils
         {
             console_ui& parent_ui;
             std::size_t node_index;
-            DWORD button_state;
-            DWORD ctrl_state;
-            DWORD event_flag;
             auto operator=( const func_args& ) noexcept -> func_args& = default;
             auto operator=( func_args&& ) noexcept -> func_args&      = default;
-            func_args(
-              console_ui& parent_ui_ref, const std::size_t node_index_in_parent_ui,
-              const MOUSE_EVENT_RECORD event = { {}, mouse::button_left, {}, {} } ) noexcept
+            func_args( console_ui& parent_ui_ref, const std::size_t node_index_in_parent_ui ) noexcept
               : parent_ui{ parent_ui_ref }
               , node_index{ node_index_in_parent_ui }
-              , button_state{ event.dwButtonState }
-              , ctrl_state{ event.dwControlKeyState }
-              , event_flag{ event.dwEventFlags }
             { }
             func_args( const func_args& ) noexcept = default;
             func_args( func_args&& ) noexcept      = default;
@@ -416,7 +339,7 @@ namespace cpp_utils
                 if constexpr ( std::is_same_v< F, std::copyable_function< func_action() > > ) {
                     return func();
                 } else if constexpr ( std::is_same_v< F, std::copyable_function< func_action( func_args ) > > ) {
-                    return func( func_args{ *this, static_cast< std::size_t >( target - lines_.data() ), current_event } );
+                    return func( func_args{ *this, static_cast< std::size_t >( target - lines_.data() ) } );
                 } else {
                     static_assert( false, "unknown callback!" );
                 }
@@ -431,46 +354,9 @@ namespace cpp_utils
         {
             return lines_.empty();
         }
-        [[nodiscard]] auto size() const noexcept
-        {
-            return lines_.size();
-        }
-        [[nodiscard]] constexpr auto max_size() const noexcept
-        {
-            return lines_.max_size();
-        }
         auto& reserve( const std::size_t size )
         {
             lines_.reserve( size );
-            return *this;
-        }
-        auto& shrink_to_fit() noexcept
-        {
-            for ( auto& line : lines_ ) {
-                line.text.visit( []< typename T >( T& line_text ) static
-                {
-                    if constexpr ( requires( T& t ) { t.shrink_to_fit(); } ) {
-                        if ( line_text.capacity() > line_text.size() ) {
-                            line_text.shrink_to_fit();
-                        }
-                    }
-                } );
-            }
-            lines_.shrink_to_fit();
-            return *this;
-        }
-        auto& swap( console_ui& src ) noexcept
-        {
-            lines_.swap( src.lines_ );
-            return *this;
-        }
-        auto& add_front(
-          text_type text, function_type func = {},
-          const WORD intensity_attrs = console_text::foreground_green | console_text::foreground_blue,
-          const WORD default_attrs   = console_text::foreground_white )
-        {
-            lines_.emplace(
-              lines_.cbegin(), text, func, default_attrs, is_empty_function_( func ) ? default_attrs : intensity_attrs );
             return *this;
         }
         auto& add_back(
@@ -481,15 +367,6 @@ namespace cpp_utils
             lines_.emplace_back( text, func, default_attrs, is_empty_function_( func ) ? default_attrs : intensity_attrs );
             return *this;
         }
-        auto& insert(
-          const std::size_t index, text_type text, function_type func = {},
-          const WORD intensity_attrs = console_text::foreground_green | console_text::foreground_blue,
-          const WORD default_attrs   = console_text::foreground_white )
-        {
-            lines_.emplace(
-              lines_.cbegin() + index, text, func, default_attrs, is_empty_function_( func ) ? default_attrs : intensity_attrs );
-            return *this;
-        }
         auto& set_text( const std::size_t index, text_type text )
         {
             if constexpr ( is_debugging_build ) {
@@ -497,53 +374,6 @@ namespace cpp_utils
             } else {
                 lines_.data()[ index ].text = std::move( text );
             }
-            return *this;
-        }
-        auto& set_func( const std::size_t index, function_type func )
-        {
-            if constexpr ( is_debugging_build ) {
-                lines_.at( index ).func = std::move( func );
-            } else {
-                lines_.data()[ index ].func = std::move( func );
-            }
-            return *this;
-        }
-        auto& set_intensity_attrs( const std::size_t index, const WORD intensity_attrs )
-        {
-            if constexpr ( is_debugging_build ) {
-                lines_.at( index ).intensity_attrs = intensity_attrs;
-            } else {
-                lines_.data()[ index ].intensity_attrs = intensity_attrs;
-            }
-            return *this;
-        }
-        auto& set_default_attrs( const std::size_t index, const WORD default_attrs )
-        {
-            if constexpr ( is_debugging_build ) {
-                lines_.at( index ).default_attrs = default_attrs;
-            } else {
-                lines_.data()[ index ].default_attrs = default_attrs;
-            }
-            return *this;
-        }
-        auto& remove_front() noexcept
-        {
-            lines_.erase( lines_.cbegin() );
-            return *this;
-        }
-        auto& remove_back() noexcept
-        {
-            lines_.pop_back();
-            return *this;
-        }
-        auto& remove( const std::size_t begin, const std::size_t length )
-        {
-            lines_.erase( lines_.cbegin() + begin, lines_.cbegin() + begin + length );
-            return *this;
-        }
-        auto& clear() noexcept
-        {
-            lines_.clear();
             return *this;
         }
         auto& show()
