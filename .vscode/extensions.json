@@ -5,11 +5,11 @@
         "ms-vscode.cmake-tools",
         "ms-vscode.hexeditor",
         "yzhang.markdown-all-in-one",
-        "maziac.asm-code-lens",
         "redhat.vscode-xml",
         "willasm.rc-script",
         "github.remotehub",
         "github.vscode-pull-request-github",
         "streetsidesoftware.code-spell-checker",
+        "tamasfe.even-better-toml",
     ]
 }
