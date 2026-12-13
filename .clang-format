@@ -52,21 +52,20 @@ CompactNamespaces: false
 ConstructorInitializerIndentWidth: 2
 ContinuationIndentWidth: 2
 Cpp11BracedListStyle: true
-DeriveLineEnding: true
-DerivePointerAlignment: true
+DerivePointerAlignment: false
 DisableFormat: false
 EmptyLineAfterAccessModifier: Leave
 EmptyLineBeforeAccessModifier: Leave
 FixNamespaceComments: false
 IncludeBlocks: Merge
 IncludeCategories:
-  - Regex: '^".*\.inc"'
+  - Regex: '^".*\.inc"$'
     Priority: 5
     CaseSensitive: false
-  - Regex: '^".*\.h"'
+  - Regex: '^".*\.h"$'
     Priority: 4
     CaseSensitive: false
-  - Regex: '^".*\.(hpp|h\+\+|hxx)"'
+  - Regex: '^".*\.(hpp|h\+\+|hxx)"$'
     Priority: 3
     CaseSensitive: false
   - Regex: '^<[a-z_]+>'
@@ -75,8 +74,8 @@ IncludeCategories:
   - Regex: '^<.*>'
     Priority: 1
     CaseSensitive: false
-IncludeIsMainRegex: '.*.h$'
-IncludeIsMainSourceRegex: '.*\.c$,.*\.cc$,.*\.cpp$,.*\.c++$,.*\.cxx$'
+IncludeIsMainRegex: '(_test)?$'
+IncludeIsMainSourceRegex: '.*\.(c|cc|cpp|c\+\+|cxx)$'
 IndentAccessModifiers: false
 IndentCaseBlocks: false
 IndentCaseLabels: true
@@ -104,8 +103,7 @@ PenaltyExcessCharacter: 10
 PenaltyIndentedWhitespace: 30
 PenaltyReturnTypeOnItsOwnLine: 25
 PointerAlignment: Left
-QualifierAlignment: Custom
-QualifierOrder: [ 'static', 'inline', 'constexpr', 'const', 'restrict', 'volatile', 'type' ]
+QualifierAlignment: Leave
 ReferenceAlignment: Pointer
 ReflowComments: true
 ShortNamespaceLines: 10
@@ -130,7 +128,6 @@ SpaceBeforeParensOptions:
 SpaceBeforeParens: Custom
 SpaceBeforeRangeBasedForLoopColon: true
 SpaceBeforeSquareBrackets: false
-SpaceInEmptyBlock: true
 SpaceInEmptyParentheses: false
 SpacesBeforeTrailingComments: 2
 SpacesInAngles: Always
