@@ -1,0 +1,2 @@
+[[rules]]
+append = ["-Wno-unknown-attributes", "-Wno-ignored-attributes", "-Wno-language-extension-token"]

@@ -433,43 +433,6 @@ namespace scltk
     {
         cpp_utils::print_without_formatting( " (i) WorkWin 无需恢复, 请直接启动软件.\n"sv );
     } > >;
-    namespace details_
-    {
-        template < cpp_utils::const_string ComponentName, cpp_utils::const_string Content >
-        struct license_info final
-        {
-            static constexpr auto component_name{ ComponentName };
-            static constexpr auto content{ Content };
-        };
-        constexpr auto license_file{ INFO_SHORT_NAME ".Licenses.txt"_cs };
-        auto save_licenses()
-        {
-            constexpr cpp_utils::const_string scltk_license{
-              cpp_utils::not_null_terminated_string,
-              std::to_array< char >( {
-#embed "../LICENSE.txt"
-              } ) };
-            using licenses = cpp_utils::type_list< license_info< INFO_FULL_NAME " (" INFO_SHORT_NAME ")"_cs, scltk_license > >;
-            static constexpr auto file_content{ cpp_utils::invoke_to_array< [] static constexpr
-            {
-                return []< std::size_t... Is >( const std::index_sequence< Is... > ) static constexpr
-                {
-                    constexpr auto base_content{ cpp_utils::concat_const_string( cpp_utils::concat_const_string(
-                      licenses::at< Is >::component_name, "\n"_cs, cpp_utils::make_repeated_const_string< '-', 50 >(), "\n"_cs,
-                      licenses::at< Is >::content, cpp_utils::make_repeated_const_string< '-', 50 >(), "\n\n"_cs )... ) };
-                    constexpr auto pred{ []( const char ch ) static constexpr noexcept
-                    {
-                        return ch != '\r';
-                    } };
-                    return std::vector{
-                      std::from_range, base_content.view().subview( 0, base_content.size() - 1 ) | std::views::filter( pred ) };
-                }( std::make_index_sequence< licenses::size >{} );
-            } >() };
-            cpp_utils::print_without_formatting( " -> 写入文件."sv );
-            std::ofstream{ license_file.c_str(), std::ios::out | std::ios::trunc }.write( file_content.data(), file_content.size() );
-            return func_back;
-        }
-    };
     auto info()
     {
         cpp_utils::console_ui ui{ con };
@@ -478,11 +441,7 @@ namespace scltk
           .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
           .add_back(
             "\n[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME ")\n\n[ 软件版本 ]\n\n " INFO_VERSION
-            "\n\n 分支: " INFO_GIT_BRANCH "\n 提交: " INFO_GIT_COMMIT "\n\n[ 开源仓库 ]\n\n " INFO_REPO_URL
-            "\n\n[ 许可证 ]\n"sv )
-          .add_back(
-            std::constant_wrapper< cpp_utils::concat_const_string( " 保存许可证说明 "_cs, details_::license_file ) >::value.view(),
-            details_::save_licenses )
+            "\n\n 分支: " INFO_GIT_BRANCH "\n 提交: " INFO_GIT_COMMIT "\n\n[ 开源仓库 ]\n\n " INFO_REPO_URL ""sv )
           .show();
         return func_back;
     }
