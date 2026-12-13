@@ -167,10 +167,10 @@ namespace cpp_utils
     };
     template < typename T >
     struct is_same_as_type_list final : std::false_type
-    { };
+    {};
     template < typename... Ts >
     struct is_same_as_type_list< type_list< Ts... > > final : std::true_type
-    { };
+    {};
     template < typename T >
     inline constexpr auto is_same_as_type_list_v{ is_same_as_type_list< T >::value };
     template < typename T >

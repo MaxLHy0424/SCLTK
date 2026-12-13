@@ -190,7 +190,7 @@ namespace cpp_utils
             func_args( console_ui& parent_ui_ref, const std::size_t node_index_in_parent_ui ) noexcept
               : parent_ui{ parent_ui_ref }
               , node_index{ node_index_in_parent_ui }
-            { }
+            {}
             func_args( const func_args& ) noexcept = default;
             func_args( func_args&& ) noexcept      = default;
             ~func_args() noexcept                  = default;
@@ -202,7 +202,7 @@ namespace cpp_utils
             template < std::size_t N >
             consteval text_type( const char ( &string_literal )[ N ] ) noexcept
               : basic_text_type{ ( std::string_view{ string_literal, N - 1 } ) }
-            { }
+            {}
         };
         using function_type
           = std::variant< std::copyable_function< func_action() >, std::copyable_function< func_action( func_args ) > >;
@@ -240,7 +240,7 @@ namespace cpp_utils
               , default_attrs{ default_text_attrs }
               , intensity_attrs{ intensity_text_attrs }
               , last_attrs{ default_text_attrs }
-            { }
+            {}
             line_node_( const line_node_& )     = default;
             line_node_( line_node_&& ) noexcept = default;
             ~line_node_() noexcept              = default;
@@ -406,7 +406,7 @@ namespace cpp_utils
         auto operator=( console_ui&& ) noexcept -> console_ui&      = default;
         console_ui( const console& console_info ) noexcept
           : con_{ console_info }
-        { }
+        {}
         console_ui( console&& ) noexcept         = delete;
         console_ui( const console_ui& ) noexcept = default;
         console_ui( console_ui&& ) noexcept      = default;

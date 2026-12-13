@@ -6,7 +6,7 @@
 namespace cpp_utils
 {
     struct not_null_terminated_string_t final
-    { };
+    {};
     inline constexpr not_null_terminated_string_t not_null_terminated_string;
     template < typename T >
     concept character

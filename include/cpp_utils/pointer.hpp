@@ -27,10 +27,10 @@ namespace cpp_utils
           -> raw_pointer_wrapper< T, NullChecker >& = default;
         constexpr auto operator=( raw_pointer_wrapper< T, NullChecker >&& ) noexcept
           -> raw_pointer_wrapper< T, NullChecker >& = default;
-        constexpr raw_pointer_wrapper() noexcept = default;
+        constexpr raw_pointer_wrapper() noexcept    = default;
         constexpr raw_pointer_wrapper( const value_type ptr ) noexcept
           : ptr_{ ptr }
-        { }
+        {}
         constexpr raw_pointer_wrapper( const raw_pointer_wrapper< T, NullChecker >& ) noexcept = default;
         constexpr raw_pointer_wrapper( raw_pointer_wrapper< T, NullChecker >&& ) noexcept      = default;
         ~raw_pointer_wrapper() noexcept                                                        = default;
@@ -50,13 +50,13 @@ namespace cpp_utils
               -> unique_ptr_ex_deleter< T, NullChecker, Deleter >& = default;
             constexpr auto operator=( unique_ptr_ex_deleter< T, NullChecker, Deleter >&& ) noexcept
               -> unique_ptr_ex_deleter< T, NullChecker, Deleter >& = default;
-            constexpr unique_ptr_ex_deleter()                                                  = default;
+            constexpr unique_ptr_ex_deleter()                      = default;
             constexpr unique_ptr_ex_deleter( const Deleter& d )
               : deleter{ d }
-            { }
+            {}
             constexpr unique_ptr_ex_deleter( Deleter&& d ) noexcept
               : deleter{ std::move( d ) }
-            { }
+            {}
             constexpr unique_ptr_ex_deleter( const unique_ptr_ex_deleter< T, NullChecker, Deleter >& ) = default;
             constexpr unique_ptr_ex_deleter( unique_ptr_ex_deleter< T, NullChecker, Deleter >&& )      = default;
             ~unique_ptr_ex_deleter()                                                                   = default;

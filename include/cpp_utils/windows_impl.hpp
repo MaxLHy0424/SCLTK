@@ -1,6 +1,6 @@
 #pragma once
-#include <windows.h>
 #include <ntdef.h>
+#include <windows.h>
 #ifdef CPP_UTILS_WINDOWS_IMPL_NT0600_FIX
 # include <shlwapi.h>
 #endif

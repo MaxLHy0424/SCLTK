@@ -539,7 +539,7 @@ namespace scltk
         {
             return false;
         } };
-        constexpr auto noop_helper{ [] static noexcept { } };
+        constexpr auto noop_helper{ [] static noexcept {} };
     }
     template <
       cpp_utils::const_string DisplayName, cpp_utils::same_as_type_list ProcNames, cpp_utils::same_as_type_list ServNames,
@@ -728,10 +728,10 @@ namespace scltk
         };
         template < typename >
         struct is_option_info final : std::false_type
-        { };
+        {};
         template < cpp_utils::const_string RawName, cpp_utils::const_string DisplayName >
         struct is_option_info< option_info< RawName, DisplayName > > final : std::true_type
-        { };
+        {};
         template < typename... Options >
             requires( is_option_info< Options >::value && ... )
         struct options_info_table final
@@ -763,11 +763,11 @@ namespace scltk
         };
         template < typename >
         struct is_valid_options_info_table final : std::false_type
-        { };
+        {};
         template < typename... Options >
         struct is_valid_options_info_table< options_info_table< Options... > > final
           : std::conditional_t< options_info_table< Options... >::valid(), std::true_type, std::false_type >
-        { };
+        {};
         template < cpp_utils::const_string RawName, cpp_utils::const_string DisplayName, bool Atomic, typename OptionsInfoTable >
             requires( is_valid_options_info_table< OptionsInfoTable >::value == true )
         class options_config_node final : public config_node_interface< true, RawName >
@@ -834,7 +834,7 @@ namespace scltk
                 }( std::make_index_sequence< info_table_base_type_::size >{} );
             }
             static auto reload_( const std::string_view ) noexcept
-            { }
+            {}
             auto sync_( std::ofstream& out )
             {
                 [ & ]< std::size_t... Is >( const std::index_sequence< Is... > )
