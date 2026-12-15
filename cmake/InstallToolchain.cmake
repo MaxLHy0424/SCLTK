@@ -40,7 +40,7 @@ find_program(scltk_pacman NAMES pacman)
 if(NOT scltk_pacman)
     message(FATAL_ERROR
         "未在 PATH 中找到 pacman。请先安装 MSYS2 并把其中的 ucrt64/bin、usr/bin 加入 PATH，"
-        "或直接运行 scripts/init-workspace.ps1 自动完成安装。")
+        "或直接运行 build.ps1 toolchain 自动完成安装。")
 endif()
 
 # 由 pacman 的位置反推 MSYS2 根目录（<root>/usr/bin/pacman.exe），用于校验安装结果。
@@ -88,8 +88,8 @@ if(NOT scltk_pacman_result EQUAL 0)
 endif()
 
 # 安装完成后检查关键工具是否就绪，避免问题拖到构建阶段才暴露。
-set(scltk_required_tools cmake ninja g++ windres)
-set(scltk_optional_tools ccache upx)
+set(scltk_required_tools cmake ninja g++ windres ccache)
+set(scltk_optional_tools upx)
 set(scltk_missing_tools "")
 set(scltk_missing_optional "")
 

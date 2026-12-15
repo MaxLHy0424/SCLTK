@@ -1,3 +1,5 @@
+base
+base-devel
 binutils
 mingw-w64-ucrt-x86_64-toolchain
 mingw-w64-ucrt-x86_64-cmake

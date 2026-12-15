@@ -2,7 +2,7 @@
 # SCLTK（Student Computer Lab Toolkit）顶层构建脚本
 #
 # 工具链：MSYS2 UCRT64（g++ / windres / ninja / cmake / lld / upx）
-# 首次配置前请先运行 scripts/init-workspace.ps1 完成工具链安装，
+# 首次配置前请先运行 build.ps1 toolchain 完成工具链安装，
 # 之后的常用流程：
 #   cmake --preset debug    && cmake --build --preset debug
 #   cmake --preset release  && cmake --build --preset release
@@ -11,7 +11,8 @@
 cmake_minimum_required(VERSION 3.25)
 
 # 必须在第一次 project()/enable_language() 之前设置才会生效。
-# 导出编译数据库后，clangd、clice 等语言工具链才能正确解析源码。
+# 导出编译数据库后，clangd、clice 等语言工具链才能正确解析源码；
+# 仓库根目录的副本由 `build.ps1 compile-db` 生成。
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 project(SCLTK LANGUAGES CXX RC)
@@ -21,26 +22,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
 # -----------------------------------------------------------------------------
-# 编译缓存（可选）
-#
-# 开启后编译器会被 ccache 包裹，重复构建时直接复用上一次的目标文件。
-# 默认关闭，原因有二：
-#   1. 关闭时 compile_commands.json 中的命令与真实编译器一致，语言服务器解析最稳妥；
-#   2. Release 开启了全程序 LTO，缓存命中率有限，收益主要集中在 Debug。
-# 可通过 -DSCLTK_ENABLE_CCACHE=ON 或 debug-ccache / release-ccache 预设开启。
+# 编译器始终由 ccache 包裹，Debug / Release 及编译数据库构建都会复用上次的目标文件。
 # -----------------------------------------------------------------------------
-option(SCLTK_ENABLE_CCACHE "使用 ccache 缓存编译结果" OFF)
-
-if(SCLTK_ENABLE_CCACHE)
-    find_program(SCLTK_CCACHE_EXECUTABLE NAMES ccache)
-    if(NOT SCLTK_CCACHE_EXECUTABLE)
-        message(FATAL_ERROR
-            "SCLTK_ENABLE_CCACHE 已开启，但 PATH 中找不到 ccache。"
-            "请运行 scripts/init-workspace.ps1 安装工具链，或使用 -DSCLTK_ENABLE_CCACHE=OFF 关闭。")
-    endif()
-    message(STATUS "ccache: ${SCLTK_CCACHE_EXECUTABLE}")
-    set(CMAKE_CXX_COMPILER_LAUNCHER "${SCLTK_CCACHE_EXECUTABLE}")
+find_program(SCLTK_CCACHE_EXECUTABLE NAMES ccache)
+if(NOT SCLTK_CCACHE_EXECUTABLE)
+    message(FATAL_ERROR
+        "PATH 中找不到 ccache，而 SCLTK 强制使用 ccache 编译缓存。"
+        "请运行 build.ps1 toolchain 安装工具链。")
 endif()
+message(STATUS "ccache: ${SCLTK_CCACHE_EXECUTABLE}")
+set(CMAKE_CXX_COMPILER_LAUNCHER "${SCLTK_CCACHE_EXECUTABLE}")
 
 # 下面的编译选项集合是自包含的，因此清空 CMake 默认的按构建类型注入的选项，
 # 避免与自定义选项重复或互相覆盖。
@@ -80,7 +71,7 @@ add_executable(SCLTK
 target_sources(SCLTK PRIVATE $<$<CONFIG:Release>:src/meta/manifest.rc>)
 
 target_include_directories(SCLTK PRIVATE include)
-# 让 cpp_utils 使用 NT 6.0 及以上的 Windows 实现分支。
+# 让 cpp_utils 使用 NT 6.0 专用修复。
 target_compile_definitions(SCLTK PRIVATE CPP_UTILS_WINDOWS_IMPL_NT0600_FIX)
 target_link_libraries(SCLTK PRIVATE
     setupapi
@@ -102,8 +93,6 @@ set_target_properties(SCLTK PROPERTIES
 # 两种构建类型共用的选项。
 set(SCLTK_COMMON_OPTIONS
     -pipe
-    # 源码一律按 UTF-8 读取，可执行文件中的字面量使用 GBK，
-    # 以便在简体中文 Windows 的控制台中正确显示。
     -finput-charset=utf-8
     -fexec-charset=gbk
     -Wall
@@ -172,7 +161,6 @@ set(SCLTK_RELEASE_OPTIONS
     -D_GLIBCXX_NO_ASSERTIONS
     -D_GLIBCXX_PARALLEL
     -DNDEBUG
-    # 目标为通用的 x86-64，保证在低版本 Windows 上也能运行。
     -march=x86-64
     -mtune=generic
     -msse3
@@ -221,7 +209,7 @@ elseif(SCLTK_ENABLE_UPX AND CMAKE_BUILD_TYPE STREQUAL "Release")
     find_program(SCLTK_UPX_EXECUTABLE NAMES upx)
     if(NOT SCLTK_UPX_EXECUTABLE)
         message(FATAL_ERROR
-            "PATH 中找不到 upx。请运行 scripts/init-workspace.ps1 安装工具链，"
+            "PATH 中找不到 upx。请运行 build.ps1 toolchain 安装工具链，"
             "或使用 -DSCLTK_ENABLE_UPX=OFF 关闭压缩。")
     endif()
     add_custom_command(TARGET SCLTK POST_BUILD
@@ -241,23 +229,3 @@ add_custom_target(toolchain
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/InstallToolchain.cmake"
     COMMENT "正在安装 / 更新 MSYS2 工具链"
     VERBATIM)
-
-# -----------------------------------------------------------------------------
-# 同步编译数据库到仓库根目录
-#
-# clangd 与 clice 只在源码旁（仓库根目录）查找 compile_commands.json，
-# 因此在构建时把当前预设生成的数据库复制到根目录。
-# 该目标属于 ALL，因此任何一次构建都会顺带刷新根目录的副本。
-# -----------------------------------------------------------------------------
-if(CMAKE_EXPORT_COMPILE_COMMANDS AND NOT CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
-    set(SCLTK_COMPDB "${CMAKE_BINARY_DIR}/compile_commands.json")
-    set(SCLTK_COMPDB_ROOT "${CMAKE_CURRENT_LIST_DIR}/compile_commands.json")
-
-    add_custom_command(
-        OUTPUT "${SCLTK_COMPDB_ROOT}"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${SCLTK_COMPDB}" "${SCLTK_COMPDB_ROOT}"
-        DEPENDS "${SCLTK_COMPDB}"
-        COMMENT "更新仓库根目录的 'compile_commands.json'"
-        VERBATIM)
-    add_custom_target(compdb ALL DEPENDS "${SCLTK_COMPDB_ROOT}")
-endif()

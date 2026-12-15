@@ -1,12 +1,8 @@
 {
-    // VS Code 任务定义（支持注释的 JSONC）。
-    // 所有任务都使用仓库中的 CMake 预设，因此首次使用前请先运行一次
-    // “初始化工作区”（init-workspace.ps1）以安装并配置工具链。
     "version": "2.0.0",
     "tasks": [
         {
-            // 一键初始化：安装工具链 → 配置 → 生成 compile_commands.json →（可选）编译
-            "label": "初始化工作区",
+            "label": "配置并构建",
             "type": "shell",
             "command": "pwsh",
             "args": [
@@ -14,8 +10,7 @@
                 "-ExecutionPolicy",
                 "Bypass",
                 "-File",
-                "${workspaceFolder}/init-workspace.ps1",
-                "-NoBuild"
+                "${workspaceFolder}/build.ps1"
             ],
             "presentation": {
                 "echo": true,
@@ -25,13 +20,35 @@
             }
         },
         {
-            // 安装 / 更新 MSYS2 工具链软件包（可反复执行）
             "label": "更新工具链",
             "type": "shell",
-            "command": "cmake",
+            "command": "pwsh",
             "args": [
-                "-P",
-                "${workspaceFolder}/cmake/InstallToolchain.cmake"
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/build.ps1",
+                "toolchain"
+            ],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": true,
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "生成编译数据库",
+            "type": "shell",
+            "command": "pwsh",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/build.ps1",
+                "compile-db"
             ],
             "presentation": {
                 "echo": true,
