@@ -358,10 +358,12 @@ namespace scltk
           L"PortControl64.exe", L"DesktopCheck.exe", L"DeploymentManager.exe", L"DeploymentAgent.exe", L"XYNTService.exe" >,
         details_::make_const_wstring_list_t< L"BSAgentSvr", L"tvnserver", L"WFBSMlogon" > >,
       compile_time_rule_node<
-        "redspider", "红蜘蛛多媒体网络教室", details_::make_const_wstring_list_t< L"rscheck.exe", L"checkrs.exe", L"REDAgent.exe" >,
+        "redspider", "红蜘蛛多媒体网络教室",
+        details_::make_const_wstring_list_t< L"rscheck.exe", L"checkrs.exe", L"REDAgent.exe" >,
         details_::make_const_wstring_list_t< L"appcheck2", L"checkapp2" > >,
-      compile_time_rule_node< "gakataka", "伽卡他卡电子教室", details_::make_const_wstring_list_t< L"Student.exe", L"Smonitor.exe" >,
-                              details_::make_const_wstring_list_t< L"Smsvc" > >,
+      compile_time_rule_node<
+        "gakataka", "伽卡他卡电子教室", details_::make_const_wstring_list_t< L"Student.exe", L"Smonitor.exe" >,
+        details_::make_const_wstring_list_t< L"Smsvc" > >,
       compile_time_rule_node<
         "ruijie", "锐捷云教室",
         details_::make_const_wstring_list_t<
@@ -397,8 +399,7 @@ namespace scltk
           L"veyon-worker.exe", L"veyon-configurator.exe", L"veyon-server.exe", L"veyon-cli.exe", L"veyon-wcli.exe",
           L"veyon-service.exe" >,
         details_::make_const_wstring_list_t< L"VeyonService" > >,
-      compile_time_rule_node< "workwin", "WorkWin", cpp_utils::type_list<>, cpp_utils::type_list<>, details_::is_workwin,
-                              [] static noexcept
+      compile_time_rule_node< "workwin", "WorkWin", cpp_utils::type_list<>, cpp_utils::type_list<>, details_::is_workwin, [] static noexcept
     {
         cpp_utils::print_without_formatting( " (i) WorkWin 无需恢复, 请直接启动软件.\n"sv );
     } > >;
@@ -731,10 +732,8 @@ namespace scltk
     namespace details_
     {
         using toolkit_commands = cpp_utils::type_list<
-          func_item< "cmd", "启动命令提示符", launch_cmd >,
-          func_item< "restart-explorer", "重启资源管理器", relaunch_explorer >,
-          func_item< "logoff", "注销当前用户账户", logoff >,
-          func_item< "restore-os", "恢复操作系统设置", restore_os_settings >,
+          func_item< "cmd", "启动命令提示符", launch_cmd >, func_item< "restart-explorer", "重启资源管理器", relaunch_explorer >,
+          func_item< "logoff", "注销当前用户账户", logoff >, func_item< "restore-os", "恢复操作系统设置", restore_os_settings >,
           func_item< "fix-network", "修复网络访问", fix_network >,
           func_item< "reset-jfglzs", "重置 学生机房管理助手 配置", reset_jfglzs_config >,
           func_item< "reset-browser-policy", "重置 Chrome & Edge & Firefox 管理策略", reset_common_web_browsers_policy > >;
@@ -935,10 +934,14 @@ namespace scltk
     {
         cpp_utils::print_without_formatting(
           "\n[ 关于 ]\n\n"
-          "[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME ")\n\n"
-          "[ 软件版本 ]\n\n " INFO_VERSION "\n\n"
-          " 分支: " INFO_GIT_BRANCH "\n"
-          " 提交: " INFO_GIT_COMMIT "\n\n"
+          "[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME
+          ")\n\n"
+          "[ 软件版本 ]\n\n " INFO_VERSION
+          "\n\n"
+          " 分支: " INFO_GIT_BRANCH
+          "\n"
+          " 提交: " INFO_GIT_COMMIT
+          "\n\n"
           "[ 开源仓库 ]\n\n " INFO_REPO_URL "\n"sv );
     }
     auto print_toolkit() noexcept
@@ -976,10 +979,8 @@ namespace scltk
           " 规则标识:\n"sv );
         [ & ]< typename... Nodes >( const cpp_utils::type_list< Nodes... > )
         {
-            ( ( cpp_utils::print_without_formatting( "  "sv ),
-                cpp_utils::print_without_formatting( Nodes::command_name.view() ),
-                cpp_utils::print_without_formatting( "  "sv ),
-                cpp_utils::print_without_formatting( Nodes::display_name.view() ),
+            ( ( cpp_utils::print_without_formatting( "  "sv ), cpp_utils::print_without_formatting( Nodes::command_name.view() ),
+                cpp_utils::print_without_formatting( "  "sv ), cpp_utils::print_without_formatting( Nodes::display_name.view() ),
                 cpp_utils::print_without_formatting( "\n"sv ) ),
               ... );
         }( builtin_rules{} );
@@ -1058,7 +1059,7 @@ namespace scltk
     }
     auto handle_command( const std::string_view line ) -> void
     {
-        const auto [command, argument]{ split_command( line ) };
+        const auto [ command, argument ]{ split_command( line ) };
         if ( command.empty() ) {
             return;
         }
@@ -1107,7 +1108,7 @@ namespace scltk
                 cpp_utils::print_without_formatting( "\n"sv );
                 break;
             }
-            const auto [command, argument]{ split_command( line ) };
+            const auto [ command, argument ]{ split_command( line ) };
             if ( command == "exit"sv || command == "quit"sv ) {
                 if ( !argument.empty() ) {
                     cpp_utils::print_without_formatting( " (!) exit / quit 不接受参数.\n"sv );
