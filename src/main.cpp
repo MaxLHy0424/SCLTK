@@ -6,15 +6,18 @@
 #define NOCOMM
 #define NOSOUND
 #define NORPC
-#include <cpp_utils/const_string.hpp>
-#include <cpp_utils/meta.hpp>
-#include <cpp_utils/print.hpp>
-#include <cpp_utils/windows_console.hpp>
+#include <immintrin.h>
+#include <windows.h>
+//
+#include <cfgmgr32.h>
 #include <initguid.h>
 #include <setupapi.h>
 #include <wincrypt.h>
 //
-#include <cfgmgr32.h>
+#include <cpp_utils/const_string.hpp>
+#include <cpp_utils/meta.hpp>
+#include <cpp_utils/print.hpp>
+#include <cpp_utils/windows_console.hpp>
 #include "meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;
