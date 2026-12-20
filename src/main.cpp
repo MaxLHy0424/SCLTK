@@ -8,47 +8,43 @@
 #define NORPC
 #include <cpp_utils/const_string.hpp>
 #include <cpp_utils/meta.hpp>
+#include <cpp_utils/print.hpp>
 #include <cpp_utils/windows_console.hpp>
 #include <initguid.h>
 #include <setupapi.h>
 #include <wincrypt.h>
 //
 #include <cfgmgr32.h>
-#include <winsock2.h>
-#include <atomic>
-#include <cstring>
-#include <fstream>
-#include <inplace_vector>
-#include <random>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <chrono>
+#include <concepts>
+#include <cstddef>
+#include <cstdio>
+#include <cwchar>
+#include <iostream>
+#include <memory>
+#include <optional>
 #include <ranges>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include "meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;
-using namespace cpp_utils::const_string_literals;
 DEFINE_GUID( GUID_DEVCLASS_NET, 0x4d36e972, 0xe325, 0x11ce, 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 );
 namespace scltk
 {
-    using ui_func_args_type = cpp_utils::console_ui::func_args;
-    constexpr SHORT console_width{ 50 };
-    constexpr SHORT console_height{ 25 };
     constexpr UINT charset_id{ 936 };
-    constexpr auto func_back{ cpp_utils::console_ui::func_back };
-    constexpr auto func_exit{ cpp_utils::console_ui::func_exit };
-    template < cpp_utils::const_string Title, std::size_t NewLineCount >
-    constexpr auto make_title_text{ cpp_utils::concat_const_string(
-      cpp_utils::make_repeated_const_string< ' ', ( static_cast< std::size_t >( console_width ) - Title.size() + 1 ) / 2 >(),
-      Title, cpp_utils::make_repeated_const_string< '\n', NewLineCount >() ) };
-    template < cpp_utils::const_string Text >
-    constexpr auto make_item_text{ cpp_utils::concat_const_string( " > "_cs, Text, " "_cs ) };
     const cpp_utils::console con;
     cpp_utils::process_snapshot proc_snapshot;
     cpp_utils::service_manager serv_manager;
     cpp_utils::registry_manager hklm_registry{ HKEY_LOCAL_MACHINE, cpp_utils::registry_flag::without_redirect };
     cpp_utils::registry_manager hkcu_registry{ HKEY_CURRENT_USER, cpp_utils::registry_flag::without_redirect };
-    constexpr auto quit() noexcept
-    {
-        return func_exit;
-    }
     auto enable_privileges() noexcept
     {
         for ( const auto current_process{ GetCurrentProcess() };
@@ -56,33 +52,6 @@ namespace scltk
         {
             ( void ) cpp_utils::set_privilege( current_process, privilege, true );
         }
-    }
-    auto generate_window_title()
-    {
-        static constexpr auto chars_dict{ cpp_utils::invoke_to_array< [] static constexpr
-        {
-            std::vector< wchar_t > dict;
-            for ( auto ch{ L'A' }; ch <= L'Z'; ++ch ) {
-                dict.emplace_back( ch );
-            }
-            for ( auto ch{ L'a' }; ch <= L'z'; ++ch ) {
-                dict.emplace_back( ch );
-            }
-            for ( auto ch{ L'0' }; ch <= L'9'; ++ch ) {
-                dict.emplace_back( ch );
-            }
-            dict.append_range( LR"(`~!@#$%^&*+-_=()[]{}/\|;:'",.<>?)"sv );
-            return dict;
-        } >() };
-        constexpr auto title_length{ 32uz };
-        std::array< wchar_t, title_length + 1 > title [[indeterminate]];
-        std::mt19937_64 gen{ std::random_device{}() };
-        std::uniform_int_distribution< std::size_t > dist{ 0uz, chars_dict.size() - 1uz };
-        for ( auto i{ 0uz }; i < title_length; ++i ) {
-            title.data()[ i ] = chars_dict.data()[ dist( gen ) ];
-        }
-        title.back() = L'\0';
-        return title;
     }
     namespace details_
     {
@@ -345,78 +314,77 @@ namespace scltk
         constexpr auto noop_helper{ [] static noexcept {} };
     }
     template <
-      cpp_utils::const_string DisplayName, cpp_utils::same_as_type_list ProcNames, cpp_utils::same_as_type_list ServNames,
-      auto ExtraProcMatcher = details_::noop_extra_proc_matcher, auto CrackHelper = details_::noop_helper,
+      cpp_utils::const_string CommandName, cpp_utils::const_string DisplayName, cpp_utils::same_as_type_list ProcNames,
+      cpp_utils::same_as_type_list ServNames, auto ExtraProcMatcher = details_::noop_extra_proc_matcher,
       auto RestoreHelper = details_::noop_helper >
         requires requires( const PROCESSENTRY32W& proc_entry ) {
             { ExtraProcMatcher( proc_entry ) } -> std::convertible_to< bool >;
-            CrackHelper();
             RestoreHelper();
         }
     struct compile_time_rule_node final
     {
+        static constexpr auto command_name{ CommandName };
         static constexpr auto display_name{ DisplayName };
         static constexpr auto extra_proc_matcher{ ExtraProcMatcher };
-        static constexpr auto crack_helper{ CrackHelper };
         static constexpr auto restore_helper{ RestoreHelper };
         using proc_names = ProcNames;
         using serv_names = ServNames;
     };
     using builtin_rules = cpp_utils::type_list<
       compile_time_rule_node<
-        "海米计算机批量维护系统",
+        "cbms", "海米计算机批量维护系统",
         details_::make_const_wstring_list_t<
           L"CBMS_Client.exe", L"susetup.exe", L"suerver.exe", L"tsvchqst.exe", L"snntime.exe", L"svchqst.exe", L"svch0st.exe",
           L"nssm.exe" >,
         details_::make_const_wstring_list_t< L"suerver", L"svch0st", L"svchqst", L"snntime" >, details_::is_cbms_daemon >,
       compile_time_rule_node<
-        "学生机房管理助手",
+        "jfglzs", "学生机房管理助手",
         details_::make_const_wstring_list_t<
           L"学生机房管理助手.exe", L"jfglzs.exe", L"jfglzsn.exe", L"jfglzsp.exe", L"przs.exe", L"jcctzx.exe", L"jcctzx.exe",
           L"udwchk.exe", L"srvany.exe", L"syszm.exe" >,
         details_::make_const_wstring_list_t< L"zmserv", L"syszm" >, details_::is_jfglzs_daemon >,
       compile_time_rule_node<
-        "极域电子教室",
+        "myclass", "极域电子教室",
         details_::make_const_wstring_list_t<
           L"StudentMain.exe", L"DispcapHelper.exe", L"VRCwPlayer.exe", L"InstHelpApp.exe", L"InstHelpApp64.exe",
           L"TDOvrSet.exe", L"GATESRV.exe", L"ProcHelper64.exe", L"MasterHelper.exe", L"config-service.exe", L"gate-service.exe",
           L"network-service.exe", L"service-manager.exe", L"Student.exe", L"student-service.exe", L"sys-cmd-service.exe" >,
         details_::make_const_wstring_list_t< L"STUDSRV", L"TDKeybd", L"TDNetFilter", L"TDFileFilter", L"CMSGateSVC" > >,
       compile_time_rule_node<
-        "联想智能云教室",
+        "lenovo", "联想智能云教室",
         details_::make_const_wstring_list_t<
           L"WfbsPnpInstall.exe", L"WFBSMon.exe", L"WFBSMlogon.exe", L"WFBSSvrLogShow.exe", L"ResetIp.exe", L"FuncForWIN64.exe",
           L"Fireware.exe", L"BCDBootCopy.exe", L"refreship.exe", L"WFDeskShow.exe", L"lenovoLockScreen.exe",
           L"PortControl64.exe", L"DesktopCheck.exe", L"DeploymentManager.exe", L"DeploymentAgent.exe", L"XYNTService.exe" >,
         details_::make_const_wstring_list_t< L"BSAgentSvr", L"tvnserver", L"WFBSMlogon" > >,
       compile_time_rule_node<
-        "红蜘蛛多媒体网络教室", details_::make_const_wstring_list_t< L"rscheck.exe", L"checkrs.exe", L"REDAgent.exe" >,
+        "redspider", "红蜘蛛多媒体网络教室", details_::make_const_wstring_list_t< L"rscheck.exe", L"checkrs.exe", L"REDAgent.exe" >,
         details_::make_const_wstring_list_t< L"appcheck2", L"checkapp2" > >,
-      compile_time_rule_node< "伽卡他卡电子教室", details_::make_const_wstring_list_t< L"Student.exe", L"Smonitor.exe" >,
+      compile_time_rule_node< "gakataka", "伽卡他卡电子教室", details_::make_const_wstring_list_t< L"Student.exe", L"Smonitor.exe" >,
                               details_::make_const_wstring_list_t< L"Smsvc" > >,
       compile_time_rule_node<
-        "锐捷云教室",
+        "ruijie", "锐捷云教室",
         details_::make_const_wstring_list_t<
           L"CMLauncher.exe", L"CMExternal.exe", L"ClassManagerAppSrv.exe", L"ClassManagerApp.exe", L"ClassManagerCmd.exe",
           L"Thin_Client_Config_Tool.exe", L"RemoteTch.exe", L"RCD_AutoUpdate.exe", L"rccdaemon.exe" >,
         details_::make_const_wstring_list_t< L"FileZilla Server", L"rccdaemon" > >,
       compile_time_rule_node<
-        "凌波网络教室", details_::make_const_wstring_list_t< L"sbkup.exe", L"wsf.exe", L"NCStu.exe", L"NCCmn.dll" >,
+        "lingbo", "凌波网络教室", details_::make_const_wstring_list_t< L"sbkup.exe", L"wsf.exe", L"NCStu.exe", L"NCCmn.dll" >,
         details_::make_const_wstring_list_t< L"Windows Application and Components Data Backup Support Service" > >,
       compile_time_rule_node<
-        "传奇电子教室",
+        "chuanqi", "传奇电子教室",
         details_::make_const_wstring_list_t<
           L"Student.exe", L"PsGhost.exe", L"secprocess.exe", L"SECService.exe", L"MirrorProInfo.exe", L"ClickShow.exe",
           L"GtSRun.exe" >,
         details_::make_const_wstring_list_t< L"SECService" > >,
       compile_time_rule_node<
-        "管鲍电子教室 & GZYZ",
+        "guanbao", "管鲍电子教室 & GZYZ",
         details_::make_const_wstring_list_t<
           L"CRMSPre.exe", L"Student.exe", L"StudentTools.exe", L"EcrSetup.exe", L"ExamClient.exe", L"AnyTimeSrv.exe",
           L"NetLockerInstall.exe", L"NetLockerInstall64.exe", L"LockerManage64.exe" >,
         details_::make_const_wstring_list_t< L"AnytimeSrv" > >,
       compile_time_rule_node<
-        "WeeBack",
+        "weeback", "WeeBack",
         details_::make_const_wstring_list_t<
           L"TimerExitWindows.exe", L"termapps.exe", L"sdpi.exe", L"session_helper.exe", L"scrsender.exe", L"PMonitorNO.exe",
           L"notify-send.exe", L"moviesender.exe", L"moviereceiver.exe", L"audiosender.exe", L"audioreceiver.exe",
@@ -424,43 +392,27 @@ namespace scltk
           L"FileFilterTipError.exe", L"dyws_agent.exe", L"NdisFilterInstall.exe" >,
         details_::make_const_wstring_list_t< L"eClass Client Service", L"BrDevfer", L"ProcessProtect" > >,
       compile_time_rule_node<
-        "Veyon",
+        "veyon", "Veyon",
         details_::make_const_wstring_list_t<
           L"veyon-worker.exe", L"veyon-configurator.exe", L"veyon-server.exe", L"veyon-cli.exe", L"veyon-wcli.exe",
           L"veyon-service.exe" >,
         details_::make_const_wstring_list_t< L"VeyonService" > >,
-      compile_time_rule_node< "WorkWin", cpp_utils::type_list<>, cpp_utils::type_list<>, details_::is_workwin, details_::noop_helper, [] static noexcept
+      compile_time_rule_node< "workwin", "WorkWin", cpp_utils::type_list<>, cpp_utils::type_list<>, details_::is_workwin,
+                              [] static noexcept
     {
         cpp_utils::print_without_formatting( " (i) WorkWin 无需恢复, 请直接启动软件.\n"sv );
     } > >;
-    auto info()
-    {
-        cpp_utils::console_ui ui{ con };
-        ui.reserve( 4 )
-          .add_back( make_title_text< "[ 关于 ]", 1 >.view() )
-          .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
-          .add_back(
-            "\n[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME ")\n\n[ 软件版本 ]\n\n " INFO_VERSION
-            "\n\n 分支: " INFO_GIT_BRANCH "\n 提交: " INFO_GIT_COMMIT "\n\n[ 开源仓库 ]\n\n " INFO_REPO_URL ""sv )
-          .show();
-        return func_back;
-    }
     namespace details_
     {
-        template < cpp_utils::const_string Description, auto Func >
+        template < cpp_utils::const_string CommandName, cpp_utils::const_string DisplayName, auto Func >
         struct func_item final
         {
-            static constexpr auto description{ Description };
+            static constexpr auto command_name{ CommandName };
+            static constexpr auto display_name{ DisplayName };
             static auto execute()
             {
-                cpp_utils::print_without_formatting( make_title_text< "[ 工具箱 ]", 2 >.view() );
                 Func();
-                cpp_utils::print_without_formatting(
-                  "\n"
-                  " (i) 操作已完成,\n"
-                  "     请按任意键返回."sv );
-                con.press_any_key_to_continue();
-                return func_back;
+                cpp_utils::print_without_formatting( "\n (i) 操作已完成.\n"sv );
             }
         };
         auto launch_cmd() noexcept
@@ -472,14 +424,10 @@ namespace scltk
             if ( CreateProcessW( nullptr, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup_info, &proc_info ) )
               [[likely]]
             {
-                con.set_size( 120, 30 ).fix_size( false ).enable_window_maximize_ctrl( true ).show_cursor( true ).lock_text( false );
-                SetConsoleScreenBufferSize( con.std_output_handle, { 120, std::numeric_limits< SHORT >::max() - 1 } );
                 WaitForSingleObject( proc_info.hProcess, INFINITE );
                 CloseHandle( proc_info.hProcess );
                 CloseHandle( proc_info.hThread );
-                con.set_charset( charset_id ).set_size( console_width, console_height ).fix_size( true ).enable_window_maximize_ctrl( false );
             }
-            return func_back;
         }
         auto relaunch_explorer() noexcept
         {
@@ -505,8 +453,7 @@ namespace scltk
             cpp_utils::print_without_formatting(
               " (i) 该功能可能丢失未保存的文件数据,\n"
               "     请确认文件均已保存!\n\n"
-              " 请按任意键继续.\n"sv );
-            con.press_any_key_to_continue();
+              " 正在注销当前用户账户.\n"sv );
             ExitWindowsEx( EWX_LOGOFF, 0 );
         }
         auto process_ifeo_path( const wchar_t* const path ) noexcept
@@ -781,38 +728,16 @@ namespace scltk
             }
         }
     }
-    auto toolkit()
-    {
-        using funcs = cpp_utils::type_list<
-          details_::func_item< "重启资源管理器", details_::relaunch_explorer >,
-          details_::func_item< "注销当前用户账户", details_::logoff >,
-          details_::func_item< "恢复操作系统设置", details_::restore_os_settings >,
-          details_::func_item< "修复网络访问", details_::fix_network >,
-          details_::func_item< "重置 学生机房管理助手 配置", details_::reset_jfglzs_config >,
-          details_::func_item< "重置 Chrome & Edge & Firefox 管理策略", details_::reset_common_web_browsers_policy > >;
-        cpp_utils::console_ui ui{ con };
-        ui.reserve( 4 + funcs::size )
-          .add_back( make_title_text< "[ 工具箱 ]", 1 >.view() )
-          .add_back( " < 返回 "sv, quit, cpp_utils::console_text::foreground_green | cpp_utils::console_text::foreground_intensity )
-          .add_back(
-            "\n[ 快捷工具 ]\n\n"
-            " (i) 推荐破解后再使用此处功能.\n"sv )
-          .add_back( " > 启动命令提示符 "sv, details_::launch_cmd );
-        [ & ]< typename... Items >( const cpp_utils::type_list< Items... > )
-        {
-            ( ui.add_back( make_item_text< Items::description >.view(), Items::execute ), ... );
-        }( funcs{} );
-        ui.show();
-        return func_back;
-    }
     namespace details_
     {
-        enum class rule_executor_mode : bool
-        {
-            crack,
-            restore
-        };
-        constinit auto current_rule_executor_mode{ rule_executor_mode::crack };
+        using toolkit_commands = cpp_utils::type_list<
+          func_item< "cmd", "启动命令提示符", launch_cmd >,
+          func_item< "restart-explorer", "重启资源管理器", relaunch_explorer >,
+          func_item< "logoff", "注销当前用户账户", logoff >,
+          func_item< "restore-os", "恢复操作系统设置", restore_os_settings >,
+          func_item< "fix-network", "修复网络访问", fix_network >,
+          func_item< "reset-jfglzs", "重置 学生机房管理助手 配置", reset_jfglzs_config >,
+          func_item< "reset-browser-policy", "重置 Chrome & Edge & Firefox 管理策略", reset_common_web_browsers_policy > >;
     }
     template < typename... Backends >
         requires requires( const PROCESSENTRY32W& proc_entry ) {
@@ -825,8 +750,6 @@ namespace scltk
             ( Backends::enable_and_start_servs(), ... );
             { ( Backends::invoke_fn_disable_and_stop_servs || ... ) } -> std::convertible_to< bool >;
             ( Backends::disable_and_stop_servs(), ... );
-            { ( Backends::invoke_fn_crack_helper || ... ) } -> std::convertible_to< bool >;
-            ( Backends::crack_helper(), ... );
             { ( Backends::invoke_fn_restore_helper || ... ) } -> std::convertible_to< bool >;
             ( Backends::restore_helper(), ... );
         }
@@ -834,7 +757,7 @@ namespace scltk
     {
         static auto crack()
         {
-            cpp_utils::print_without_formatting( make_title_text< "[ 破解 ]", 2 >.view() );
+            cpp_utils::print_without_formatting( "[ 破解 ]\n\n"sv );
             if ( !proc_snapshot.valid() || !proc_snapshot.refresh() ) [[unlikely]] {
                 cpp_utils::print_without_formatting( " (!) 进程快照初始化错误!\n"sv );
                 return;
@@ -903,20 +826,10 @@ namespace scltk
                 }.template operator()< Backends >(),
                   ... );
             }
-            if constexpr ( ( Backends::invoke_fn_crack_helper || ... ) ) {
-                (
-                  []< typename Backend >() static
-                {
-                    if constexpr ( Backend::invoke_fn_crack_helper ) {
-                        Backend::crack_helper();
-                    }
-                }.template operator()< Backends >(),
-                  ... );
-            }
         }
         static auto restore()
         {
-            cpp_utils::print_without_formatting( make_title_text< "[ 恢复 ]", 2 >.view() );
+            cpp_utils::print_without_formatting( "[ 恢复 ]\n\n"sv );
             if constexpr ( ( Backends::invoke_fn_enable_and_start_servs || ... ) ) {
                 cpp_utils::print_without_formatting( " -> 启用并启动服务.\n"sv );
                 (
@@ -938,19 +851,6 @@ namespace scltk
                 }.template operator()< Backends >(),
                   ... );
             }
-        }
-        static auto entry()
-        {
-            switch ( details_::current_rule_executor_mode ) {
-                case details_::rule_executor_mode::crack : crack(); break;
-                case details_::rule_executor_mode::restore : restore(); break;
-            }
-            cpp_utils::print_without_formatting(
-              "\n"
-              " (i) 操作已完成,\n"
-              "     请按任意键返回."sv );
-            con.press_any_key_to_continue();
-            return func_back;
         }
     };
     template < typename... BuiltinRuleNodes >
@@ -1016,19 +916,6 @@ namespace scltk
                 ( void ) serv_manager.stop_by_name( serv );
             }
         }
-        static constexpr auto invoke_fn_crack_helper{
-          ( !std::is_same_v< decltype( BuiltinRuleNodes::crack_helper ), noop_helper_type > || ... ) };
-        static auto crack_helper()
-        {
-            (
-              []< typename Node >() static
-            {
-                if constexpr ( !std::is_same_v< decltype( Node::crack_helper ), noop_helper_type > ) {
-                    Node::crack_helper();
-                }
-            }.template operator()< BuiltinRuleNodes >(),
-              ... );
-        }
         static constexpr auto invoke_fn_restore_helper{
           ( !std::is_same_v< decltype( BuiltinRuleNodes::restore_helper ), noop_helper_type > || ... ) };
         static auto restore_helper()
@@ -1044,63 +931,200 @@ namespace scltk
         }
     };
     using all_rules = rule_executor< builtin_rules::apply< builtin_rules_executor_backend > >;
-    auto make_executor_mode_ui_text() noexcept
+    auto print_info() noexcept
     {
-        switch ( details_::current_rule_executor_mode ) {
-            case details_::rule_executor_mode::crack : return "[ 破解 (点击切换) ]\n"sv;
-            case details_::rule_executor_mode::restore : return "[ 恢复 (点击切换) ]\n"sv;
-        }
+        cpp_utils::print_without_formatting(
+          "\n[ 关于 ]\n\n"
+          "[ 软件名 ]\n\n " INFO_FULL_NAME " (aka " INFO_SHORT_NAME ")\n\n"
+          "[ 软件版本 ]\n\n " INFO_VERSION "\n\n"
+          " 分支: " INFO_GIT_BRANCH "\n"
+          " 提交: " INFO_GIT_COMMIT "\n\n"
+          "[ 开源仓库 ]\n\n " INFO_REPO_URL "\n"sv );
     }
-    auto flip_executor_mode( const ui_func_args_type args ) noexcept
+    auto print_toolkit() noexcept
     {
-        switch ( details_::current_rule_executor_mode ) {
-            case details_::rule_executor_mode::crack :
-                details_::current_rule_executor_mode = details_::rule_executor_mode::restore;
-                break;
-            case details_::rule_executor_mode::restore :
-                details_::current_rule_executor_mode = details_::rule_executor_mode::crack;
-                break;
-        }
-        args.parent_ui.set_text( args.node_index, make_executor_mode_ui_text() );
-        return func_back;
+        cpp_utils::print_without_formatting(
+          "\n[ 工具箱 ]\n\n"
+          " (i) 推荐破解后再使用此处功能.\n\n"sv );
+        [ & ]< typename... Items >( const cpp_utils::type_list< Items... > ) noexcept
+        {
+            const auto print_item{ [ & ]< typename Item >() noexcept
+            {
+                constexpr std::string_view spaces{ "                         " };
+                constexpr auto padding{ 25uz - Item::command_name.view().size() };
+                cpp_utils::print_without_formatting( " "sv );
+                cpp_utils::print_without_formatting( Item::command_name.view() );
+                cpp_utils::print_without_formatting( spaces.substr( 0, padding ) );
+                cpp_utils::print_without_formatting( Item::display_name.view() );
+                cpp_utils::print_without_formatting( "\n"sv );
+            } };
+            ( print_item.template operator()< Items >(), ... );
+        }( details_::toolkit_commands{} );
     }
-    auto show_homepage_ui()
+    auto print_homepage() noexcept
     {
-        cpp_utils::console_ui ui{ scltk::con };
-        ui.reserve( 6 + scltk::builtin_rules::size )
-          .add_back( scltk::make_title_text< "[ 主页 ]", 1 >.view() )
-          .add_back( " < 退出 "sv, scltk::quit, cpp_utils::console_text::foreground_red | cpp_utils::console_text::foreground_intensity )
-          .add_back( " > 关于 "sv, scltk::info )
-          .add_back( " > 工具箱\n"sv, scltk::toolkit )
-          .add_back(
-            scltk::make_executor_mode_ui_text(), scltk::flip_executor_mode,
-            cpp_utils::console_text::foreground_red | cpp_utils::console_text::foreground_green )
-          .add_back( " > * 全部执行 * "sv, scltk::all_rules::entry );
+        cpp_utils::print_without_formatting(
+          "\n[ 主页 ]\n\n"
+          "[ 常规命令 ]\n\n"
+          " help / ?                显示本帮助\n"
+          " about                   查看 SCLTK 信息\n"
+          " toolkit                 查看工具箱命令\n"
+          " exit / quit             退出 SCLTK\n\n"
+          "[ 破解与恢复 ]\n\n"
+          " crack [规则]            破解全部规则, 或仅破解指定规则\n"
+          " restore [规则]          恢复全部规则, 或仅恢复指定规则\n\n"
+          " 规则标识:\n"sv );
         [ & ]< typename... Nodes >( const cpp_utils::type_list< Nodes... > )
         {
-            ( ui.add_back(
-                scltk::make_item_text< Nodes::display_name >.view(),
-                scltk::rule_executor< scltk::builtin_rules_executor_backend< Nodes > >::entry ),
+            ( ( cpp_utils::print_without_formatting( "  "sv ),
+                cpp_utils::print_without_formatting( Nodes::command_name.view() ),
+                cpp_utils::print_without_formatting( "  "sv ),
+                cpp_utils::print_without_formatting( Nodes::display_name.view() ),
+                cpp_utils::print_without_formatting( "\n"sv ) ),
               ... );
-        }( scltk::builtin_rules{} );
-        ui.show();
+        }( builtin_rules{} );
+    }
+    auto trim_whitespace( const std::string_view text ) noexcept
+    {
+        constexpr auto is_whitespace{ []( const char ch ) noexcept
+        {
+            return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == '\v' || ch == '\f';
+        } };
+        const auto first{ std::ranges::find_if_not( text, is_whitespace ) };
+        const auto last{ std::ranges::find_if_not( text | std::views::reverse, is_whitespace ).base() };
+        if ( first >= last ) {
+            return std::string_view{};
+        }
+        return text.substr( static_cast< std::size_t >( first - text.begin() ), static_cast< std::size_t >( last - first ) );
+    }
+    auto split_command( const std::string_view line ) noexcept
+    {
+        constexpr auto is_whitespace{ []( const char ch ) noexcept
+        {
+            return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == '\v' || ch == '\f';
+        } };
+        const auto trimmed{ trim_whitespace( line ) };
+        const auto separator{ std::ranges::find_if( trimmed, is_whitespace ) };
+        const auto command{ trimmed.substr( 0, static_cast< std::size_t >( separator - trimmed.begin() ) ) };
+        const auto argument{ trim_whitespace( trimmed.substr( static_cast< std::size_t >( separator - trimmed.begin() ) ) ) };
+        return std::pair{ command, argument };
+    }
+    auto execute_rule( const std::string_view mode, const std::string_view rule ) -> void
+    {
+        if ( rule.empty() ) {
+            if ( mode == "crack"sv ) {
+                all_rules::crack();
+            } else {
+                all_rules::restore();
+            }
+            cpp_utils::print_without_formatting( "\n (i) 操作已完成.\n"sv );
+            return;
+        }
+        const auto matched{ [ & ]< typename... Nodes >( const cpp_utils::type_list< Nodes... > ) -> bool
+        {
+            const auto execute_matched{ [ & ]< typename Node >() -> bool
+            {
+                if ( rule != Node::command_name.view() ) {
+                    return false;
+                }
+                if ( mode == "crack"sv ) {
+                    rule_executor< builtin_rules_executor_backend< Node > >::crack();
+                } else {
+                    rule_executor< builtin_rules_executor_backend< Node > >::restore();
+                }
+                cpp_utils::print_without_formatting( "\n (i) 操作已完成.\n"sv );
+                return true;
+            } };
+            return ( execute_matched.template operator()< Nodes >() || ... );
+        }( builtin_rules{} ) };
+        if ( !matched ) {
+            cpp_utils::print_without_formatting( " (!) 未知规则, 请输入 help 查看可用规则.\n"sv );
+        }
+    }
+    auto execute_toolkit_command( const std::string_view command ) -> bool
+    {
+        return [ & ]< typename... Items >( const cpp_utils::type_list< Items... > ) -> bool
+        {
+            const auto execute_matched{ [ & ]< typename Item >() -> bool
+            {
+                if ( command != Item::command_name.view() ) {
+                    return false;
+                }
+                Item::execute();
+                return true;
+            } };
+            return ( execute_matched.template operator()< Items >() || ... );
+        }( details_::toolkit_commands{} );
+    }
+    auto handle_command( const std::string_view line ) -> void
+    {
+        const auto [command, argument]{ split_command( line ) };
+        if ( command.empty() ) {
+            return;
+        }
+        if ( command == "help"sv || command == "?"sv ) {
+            if ( !argument.empty() ) {
+                cpp_utils::print_without_formatting( " (!) help 不接受参数.\n"sv );
+                return;
+            }
+            print_homepage();
+            return;
+        }
+        if ( command == "about"sv ) {
+            if ( !argument.empty() ) {
+                cpp_utils::print_without_formatting( " (!) about 不接受参数.\n"sv );
+                return;
+            }
+            print_info();
+            return;
+        }
+        if ( command == "toolkit"sv ) {
+            if ( argument.empty() ) {
+                print_toolkit();
+                return;
+            }
+            if ( !execute_toolkit_command( argument ) ) {
+                cpp_utils::print_without_formatting( " (!) 未知工具箱命令, 请输入 toolkit 查看可用命令.\n"sv );
+            }
+            return;
+        }
+        if ( command == "crack"sv || command == "restore"sv ) {
+            execute_rule( command, argument );
+            return;
+        }
+        if ( !execute_toolkit_command( command ) ) {
+            cpp_utils::print_without_formatting( " (!) 未知命令, 请输入 help 查看可用命令.\n"sv );
+        }
+    }
+    auto run_terminal() -> int
+    {
+        print_homepage();
+        std::string line;
+        while ( true ) {
+            cpp_utils::print_without_formatting( "\nSCLTK> "sv );
+            std::fflush( stdout );
+            if ( !std::getline( std::cin, line ) ) {
+                cpp_utils::print_without_formatting( "\n"sv );
+                break;
+            }
+            const auto [command, argument]{ split_command( line ) };
+            if ( command == "exit"sv || command == "quit"sv ) {
+                if ( !argument.empty() ) {
+                    cpp_utils::print_without_formatting( " (!) exit / quit 不接受参数.\n"sv );
+                    continue;
+                }
+                break;
+            }
+            handle_command( line );
+        }
+        cpp_utils::print_without_formatting( " -> 清理资源.\n"sv );
+        return EXIT_SUCCESS;
     }
 }
 auto main() -> int
 {
-    scltk::con.set_charset( scltk::charset_id )
-      .set_title( scltk::generate_window_title().data() )
-      .ignore_exit_signal( true )
-      .show_cursor( false )
-      .lock_text( true )
-      .fix_size( true )
-      .set_size( scltk::console_width, scltk::console_height )
-      .enable_window_close_ctrl( false )
-      .enable_window_maximize_ctrl( false )
-      .enable_window_minimize_ctrl( false );
-    cpp_utils::print_without_formatting( " -> 准备就绪."sv );
+    scltk::con.set_charset( scltk::charset_id );
+    cpp_utils::print_without_formatting( " -> 准备就绪.\n"sv );
     scltk::enable_privileges();
-    scltk::show_homepage_ui();
-    cpp_utils::print_without_formatting( " -> 清理资源."sv );
-    return EXIT_SUCCESS;
+    return scltk::run_terminal();
 }

@@ -9,32 +9,16 @@
 #include <bit>
 #include <chrono>
 #include <concepts>
-#include <cstddef>
 #include <cwchar>
-#include <limits>
 #include <memory>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include "pointer.hpp"
 namespace cpp_utils
 {
 #if defined( _WIN32 ) || defined( _WIN64 )
-    namespace mouse
-    {
-        inline constexpr DWORD click{ 0x0000 };
-        inline constexpr DWORD move{ MOUSE_MOVED };
-    }
-    namespace console_text
-    {
-        inline constexpr WORD foreground_red{ FOREGROUND_RED };
-        inline constexpr WORD foreground_green{ FOREGROUND_GREEN };
-        inline constexpr WORD foreground_blue{ FOREGROUND_BLUE };
-        inline constexpr WORD foreground_white{ FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE };
-        inline constexpr WORD foreground_intensity{ FOREGROUND_INTENSITY };
-    }
     namespace service_flag
     {
         inline constexpr DWORD auto_start{ SERVICE_AUTO_START };
@@ -43,44 +27,7 @@ namespace cpp_utils
     namespace registry_flag
     {
         inline constexpr DWORD dword_type{ REG_DWORD };
-        inline constexpr DWORD with_redirect{ 0 };
         inline constexpr DWORD without_redirect{ KEY_WOW64_64KEY };
-    }
-    [[nodiscard]] inline auto to_string( const std::wstring_view str, const UINT charset ) -> std::optional< std::string >
-    {
-        if ( str.empty() || str.size() > static_cast< std::size_t >( std::numeric_limits< int >::max() ) ) [[unlikely]] {
-            return std::nullopt;
-        }
-        const auto str_len{ static_cast< int >( str.size() ) };
-        const auto flags{ static_cast< DWORD >( charset == CP_UTF8 ? WC_ERR_INVALID_CHARS : 0 ) };
-        const auto size_needed{ WideCharToMultiByte( charset, flags, str.data(), str_len, nullptr, 0, nullptr, nullptr ) };
-        if ( size_needed <= 0 ) [[unlikely]] {
-            return std::nullopt;
-        }
-        std::string result( static_cast< std::size_t >( size_needed ), '\0' );
-        if ( WideCharToMultiByte( charset, flags, str.data(), str_len, result.data(), size_needed, nullptr, nullptr ) != size_needed )
-          [[unlikely]]
-        {
-            return std::nullopt;
-        }
-        return result;
-    }
-    [[nodiscard]] inline auto to_wstring( const std::string_view str, const UINT charset ) -> std::optional< std::wstring >
-    {
-        if ( str.empty() || str.size() > static_cast< std::size_t >( std::numeric_limits< int >::max() ) ) [[unlikely]] {
-            return std::nullopt;
-        }
-        const auto str_len{ static_cast< int >( str.size() ) };
-        const auto flags{ static_cast< DWORD >( charset == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0 ) };
-        const auto size_needed{ MultiByteToWideChar( charset, flags, str.data(), str_len, nullptr, 0 ) };
-        if ( size_needed <= 0 ) [[unlikely]] {
-            return std::nullopt;
-        }
-        std::wstring result( static_cast< std::size_t >( size_needed ), L'\0' );
-        if ( !MultiByteToWideChar( charset, flags, str.data(), str_len, result.data(), size_needed ) ) [[unlikely]] {
-            return std::nullopt;
-        }
-        return result;
     }
     namespace details_
     {
@@ -302,7 +249,7 @@ namespace cpp_utils
         }
         auto operator=( const registry_manager& ) -> registry_manager& = delete;
         auto operator=( registry_manager&& ) -> registry_manager&      = delete;
-        registry_manager( const HKEY hive, const DWORD view_flags = registry_flag::with_redirect ) noexcept
+        registry_manager( const HKEY hive, const DWORD view_flags ) noexcept
           : hive_{ hive }
           , view_flags_{ view_flags }
         {

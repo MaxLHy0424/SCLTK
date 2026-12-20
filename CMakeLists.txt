@@ -79,7 +79,6 @@ target_link_libraries(SCLTK PRIVATE
     crypt32
     winhttp
     wininet
-    version
     shlwapi)
 
 # Debug 产物重命名为 __debug__.exe，避免与本机已安装的 SCLTK.exe 混淆。
