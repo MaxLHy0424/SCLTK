@@ -8,7 +8,7 @@
 #   cmake --preset release  && cmake --build --preset release
 # =============================================================================
 
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 4.5)
 
 # 必须在第一次 project()/enable_language() 之前设置才会生效。
 # 导出编译数据库后，clangd、clice 等语言工具链才能正确解析源码；
