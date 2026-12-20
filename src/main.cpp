@@ -6,7 +6,6 @@
 #define NOCOMM
 #define NOSOUND
 #define NORPC
-import std;
 #include <cpp_utils/const_string.hpp>
 #include <cpp_utils/meta.hpp>
 #include <cpp_utils/print.hpp>
