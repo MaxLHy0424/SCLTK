@@ -1,6 +1,6 @@
 #pragma once
-#include <utility>
 #include "windows_impl.hpp"
+import std;
 namespace cpp_utils
 {
 #if defined( _WIN32 ) || defined( _WIN64 )

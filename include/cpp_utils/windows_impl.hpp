@@ -1,4 +1,6 @@
 #pragma once
+// <windows.h> 会在 extern "C" 中引入 intrinsics，与 std 模块的 C++ 链接声明冲突；先包含可避免 GCC 模块报错。
+#include <immintrin.h>
 #include <ntdef.h>
 #include <windows.h>
 #ifdef CPP_UTILS_WINDOWS_IMPL_NT0600_FIX
@@ -6,15 +8,7 @@
 #endif
 #include <tlhelp32.h>
 #include <winternl.h>
-#include <bit>
-#include <chrono>
-#include <concepts>
-#include <cwchar>
-#include <memory>
-#include <string_view>
-#include <thread>
-#include <type_traits>
-#include <utility>
+import std;
 #include "pointer.hpp"
 namespace cpp_utils
 {

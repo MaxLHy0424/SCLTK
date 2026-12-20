@@ -1,10 +1,9 @@
 #pragma once
-#include <cstdio>
-#include <string_view>
+import std;
 namespace cpp_utils
 {
     inline auto print_without_formatting( const std::string_view out ) noexcept
     {
-        fwrite( out.data(), sizeof( std::string_view::value_type ), out.size(), stdout );
+        std::cout.write( out.data(), static_cast< std::streamsize >( out.size() ) );
     }
 }

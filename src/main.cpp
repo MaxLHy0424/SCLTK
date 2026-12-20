@@ -6,6 +6,7 @@
 #define NOCOMM
 #define NOSOUND
 #define NORPC
+import std;
 #include <cpp_utils/const_string.hpp>
 #include <cpp_utils/meta.hpp>
 #include <cpp_utils/print.hpp>
@@ -15,24 +16,6 @@
 #include <wincrypt.h>
 //
 #include <cfgmgr32.h>
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <chrono>
-#include <concepts>
-#include <cstddef>
-#include <cstdio>
-#include <cwchar>
-#include <iostream>
-#include <memory>
-#include <optional>
-#include <ranges>
-#include <string>
-#include <string_view>
-#include <thread>
-#include <type_traits>
-#include <utility>
-#include <vector>
 #include "meta/info.h"
 using namespace std::chrono_literals;
 using namespace std::string_view_literals;
@@ -108,7 +91,7 @@ namespace scltk
                 return RemoveDirectoryW( path.data() ) != FALSE;
             }
             do {
-                if ( wcscmp( find_data.cFileName, L"." ) == 0 || wcscmp( find_data.cFileName, L".." ) == 0 ) {
+                if ( std::wcscmp( find_data.cFileName, L"." ) == 0 || std::wcscmp( find_data.cFileName, L".." ) == 0 ) {
                     continue;
                 }
                 const auto full_path{ concat_string< wchar_t >( path, L"\\"sv, std::wstring_view{ find_data.cFileName } ) };
@@ -1103,7 +1086,7 @@ namespace scltk
         std::string line;
         while ( true ) {
             cpp_utils::print_without_formatting( "\nSCLTK> "sv );
-            std::fflush( stdout );
+            std::cout.flush();
             if ( !std::getline( std::cin, line ) ) {
                 cpp_utils::print_without_formatting( "\n"sv );
                 break;
@@ -1119,7 +1102,7 @@ namespace scltk
             handle_command( line );
         }
         cpp_utils::print_without_formatting( " -> 清理资源.\n"sv );
-        return EXIT_SUCCESS;
+        return 0;
     }
 }
 auto main() -> int

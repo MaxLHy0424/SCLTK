@@ -1,7 +1,5 @@
 #pragma once
-#include <concepts>
-#include <memory>
-#include <utility>
+import std;
 namespace cpp_utils
 {
     template < typename NullChecker, typename PointerBaseType >

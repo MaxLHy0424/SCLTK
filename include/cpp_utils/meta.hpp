@@ -1,6 +1,5 @@
 #pragma once
-#include <cstddef>
-#include <type_traits>
+import std;
 namespace cpp_utils
 {
     template < bool Expr >
